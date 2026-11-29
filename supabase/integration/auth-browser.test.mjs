@@ -50,6 +50,7 @@ test('STÆSJ registration, local email confirmation, password recovery and logou
     await context.route('**/*', (route) =>
       [app, auth].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort());
     const page = await context.newPage();
+    page.on('pageerror', (error) => console.error('Auth preview:', error.message));
     const heading = (name) => page.getByRole('heading', { name, exact: true });
     const button = (name) => page.getByRole('button', { name, exact: true });
 

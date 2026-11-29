@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 const isNode = typeof window === 'undefined';
 const nodeStorageMap = new Map();
 const nodeStorage = {
@@ -7,8 +9,7 @@ const nodeStorage = {
 };
 const windowObj = isNode ? { localStorage: nodeStorage } : window;
 const storage = windowObj.localStorage;
-/** @type {{ VITE_BASE44_APP_ID?: string; VITE_BASE44_FUNCTIONS_VERSION?: string; VITE_BASE44_APP_BASE_URL?: string }} */
-const env = /** @type {ImportMeta & { env: { VITE_BASE44_APP_ID?: string; VITE_BASE44_FUNCTIONS_VERSION?: string; VITE_BASE44_APP_BASE_URL?: string } }} */ (import.meta).env;
+const env = import.meta.env;
 
 const toSnakeCase = (str) => {
 	return str.replace(/([A-Z])/g, '_$1').toLowerCase();
