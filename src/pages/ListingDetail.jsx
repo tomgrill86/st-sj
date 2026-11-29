@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MapPin, Calendar, Tag, Heart, MessageCircle, ShoppingBag, ArrowLeft, ShieldAlert } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useMarketplace } from '@/lib/marketplaceData';
 import ImageGallery from '@/components/marketplace/ImageGallery';
 import StarRating from '@/components/marketplace/StarRating';
 import { Button } from '@/components/ui/button';
@@ -16,11 +17,12 @@ export default function ListingDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
+  const market = useMarketplace();
   const qc = useQueryClient();
 
   const { data: listing, isLoading } = useQuery({
-    queryKey: ['listing', id],
-    queryFn: () => base44.entities.Listing.get(id),
+    queryKey: ['listing', id, user?.id],
+    queryFn: () => market.listing(id),
     retry: false,
   });
 
@@ -28,11 +30,11 @@ export default function ListingDetail() {
   const { data: seller } = useQuery({
     queryKey: ['seller', sellerId],
     queryFn: () => base44.entities.User.get(sellerId),
-    enabled: !!sellerId,
+    enabled: market.legacy && !!sellerId,
   });
 
   // Is this listing viewable by the current user?
-  const isOwner = listing && user && (listing.created_by_id === user.id);
+  const isOwner = listing && user && ((market.legacy ? listing.created_by_id : listing.seller_id) === user.id);
   const isAdmin = user?.role === 'admin';
   const viewable = listing && (listing.status === 'published' || isOwner || isAdmin);
 
@@ -43,7 +45,7 @@ export default function ListingDetail() {
       const res = await base44.entities.Favorite.filter({ listing_id: id }, '-created_date', 1);
       return res?.[0] || null;
     },
-    enabled: isAuthenticated,
+    enabled: market.legacy && isAuthenticated,
   });
   const [favBusy, setFavBusy] = useState(false);
   const [msgBusy, setMsgBusy] = useState(false);
@@ -116,7 +118,7 @@ export default function ListingDetail() {
         <div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {listing.category && (
-              <Link to={`/browse?category=${encodeURIComponent(listing.category)}`} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 hover:bg-muted/70">
+              <Link to={`/browse?category=${encodeURIComponent(listing.category_slug || listing.category)}`} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 hover:bg-muted/70">
                 <Tag className="h-3 w-3" />{listing.category}
               </Link>
             )}
@@ -140,10 +142,10 @@ export default function ListingDetail() {
             <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90" disabled title="Payments coming soon">
               <ShoppingBag className="mr-2 h-5 w-5" /> Buy
             </Button>
-            <Button size="lg" variant="outline" onClick={contactSeller} disabled={msgBusy || isOwner} title={isOwner ? 'This is your listing' : 'Message the seller'}>
+            {market.legacy && <Button size="lg" variant="outline" onClick={contactSeller} disabled={msgBusy || isOwner} title={isOwner ? 'This is your listing' : 'Message the seller'}>
               <MessageCircle className="mr-2 h-5 w-5" /> {msgBusy ? 'Opening…' : 'Contact seller'}
-            </Button>
-            {isAuthenticated && (
+            </Button>}
+            {market.legacy && isAuthenticated && (
               <Button size="lg" variant="ghost" onClick={toggleFavorite} disabled={favBusy}>
                 <Heart className={`mr-2 h-5 w-5 ${myFavorite ? 'fill-accent text-accent' : ''}`} />
                 {myFavorite ? 'Saved' : 'Save'}

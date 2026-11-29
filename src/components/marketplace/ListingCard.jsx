@@ -2,15 +2,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Heart } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image } from '@/components/ui/image';
+import ListingImage from './ListingImage';
+import { useMarketplace } from '@/lib/marketplaceData';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { formatPrice, STATUS_LABELS, timeAgo } from '@/lib/marketplace';
 
-export default function ListingCard({ listing, seller }) {
+export default function ListingCard({ listing, seller: _seller = null }) {
+  const { legacy } = useMarketplace();
   const cover = listing?.images?.[0];
   const status = listing?.status;
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -21,7 +23,7 @@ export default function ListingCard({ listing, seller }) {
       const res = await base44.entities.Favorite.filter({ listing_id: listing.id }, '-created_date', 1);
       return res?.[0] || null;
     },
-    enabled: isAuthenticated,
+    enabled: legacy && isAuthenticated,
     staleTime: 30000,
   });
 
@@ -55,7 +57,7 @@ export default function ListingCard({ listing, seller }) {
       <Link to={`/listing/${listing.id}`} className="flex flex-1 flex-col">
         <div className="relative aspect-[4/3] overflow-hidden bg-muted">
           {cover ? (
-            <Image
+            <ListingImage
               src={cover}
               alt={listing.title}
               fittingType="fill"
@@ -87,14 +89,14 @@ export default function ListingCard({ listing, seller }) {
         </div>
       </Link>
 
-      <button
+      {legacy && <button
         onClick={toggleFavorite}
         disabled={busy}
         aria-label="Favoritt"
         className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-background/80 text-foreground backdrop-blur transition hover:bg-background active:scale-90 disabled:opacity-50"
       >
         <Heart className={`h-4 w-4 transition ${myFavorite ? 'fill-accent text-accent' : ''}`} />
-      </button>
+      </button>}
     </div>
   );
 }

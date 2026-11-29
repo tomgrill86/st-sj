@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
+import test from 'node:test';
+import { chromium } from 'playwright';
+
+const app = 'http://127.0.0.1:5173';
+const api = 'http://127.0.0.1:54321';
+const anonKey = process.env.SUPABASE_ANON_KEY;
+const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC', 'base64');
+
+async function admin(path, method, body) {
+  const response = await fetch(api + path, {
+    method, redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers: { apikey: serviceRole, Authorization: 'Bearer ' + serviceRole, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  assert.ok(response.ok, method + ' synthetic fixture failed: ' + response.status);
+  return response.json();
+}
+
+async function awaitApp() {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const response = await fetch(app, { signal: AbortSignal.timeout(1000) }).catch(() => null);
+    if (response?.ok && (await response.text()).includes('/src/main.jsx')) return;
+    await wait(500);
+  }
+  assert.fail('The ordinary STÆSJ app did not start');
+}
+
+async function login(page, user) {
+  await page.goto(app + '/login');
+  await page.getByLabel('Email', { exact: true }).fill(user.email);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  try {
+    await page.getByRole('button', { name: 'Logg ut', exact: true }).waitFor({ timeout: 10000 });
+  } catch (error) {
+    console.error('Login page:', new URL(page.url()).pathname, (await page.locator('body').innerText()).slice(0, 180));
+    throw error;
+  }
+}
+
+test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a private Storage image', {
+  timeout: 120000,
+}, async () => {
+  assert.ok(anonKey && serviceRole, 'Set the disposable local Supabase keys');
+  await awaitApp();
+  const users = [];
+  const imagePaths = new Set();
+  let category;
+  const outside = new Set();
+  const browserErrors = [];
+  const executablePath = process.env.STAESJ_CHROMIUM_PATH;
+  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+
+  async function createUser() {
+    const email = 'ui-' + randomUUID() + '@staesj.invalid';
+    const password = 'Local-' + randomUUID();
+    const user = await admin('/auth/v1/admin/users', 'POST', { email, password, email_confirm: true });
+    users.push(user.id);
+    return { ...user, password };
+  }
+
+  async function newPage() {
+    const context = await browser.newContext();
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if ((url.origin === app && !url.pathname.startsWith('/api/')) || url.origin === api) return route.continue();
+      // The existing app stylesheet requests fonts that are unnecessary for this test.
+      if (url.origin !== 'https://fonts.googleapis.com') outside.add(url.origin + url.pathname);
+      return route.abort();
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => browserErrors.push(error.message));
+    page.on('response', (response) => {
+      const path = new URL(response.url()).pathname;
+      const prefix = '/storage/v1/object/listing-images/';
+      if (response.request().method() === 'POST' && response.ok() && path.startsWith(prefix)) {
+        imagePaths.add(decodeURIComponent(path.slice(prefix.length)));
+      }
+    });
+    return page;
+  }
+
+  try {
+    const [a, b] = await Promise.all([createUser(), createUser()]);
+    [category] = await admin('/rest/v1/categories', 'POST', {
+      name: 'Syntetisk utstyr', slug: 'test-' + randomUUID(),
+    });
+    const owner = await newPage();
+    const other = await newPage();
+    const visitor = await newPage();
+    await login(owner, b);
+
+    const title = 'Syntetisk STÆSJ ' + randomUUID();
+    const editedTitle = title + ' redigert';
+    await owner.goto(app + '/sell');
+    await owner.getByPlaceholder('Hva selger du?').fill(title);
+    await owner.getByPlaceholder('Beskriv hva du tilbyr, tilstand, detaljer…').fill('Lokal testannonse med syntetisk bilde.');
+    await owner.getByPlaceholder('0,00').fill('125.50');
+    await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
+    await owner.locator('input[type=file]').setInputFiles({ name: 'syntetisk.png', mimeType: 'image/png', buffer: png });
+    await owner.waitForFunction(() => document.querySelector('img[alt="Image 1"]')?.naturalWidth > 0);
+    assert.equal(imagePaths.size, 1);
+    const [imagePath] = imagePaths;
+    const download = api + '/storage/v1/object/authenticated/listing-images/' + imagePath;
+    const readImage = () => fetch(download, { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } });
+
+    await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+    await owner.getByRole('heading', { name: title, exact: true }).waitFor();
+    const detail = await owner.getByRole('link', { name: new RegExp(title) }).getAttribute('href');
+    assert.ok(detail?.startsWith('/listing/'));
+    const id = detail.slice('/listing/'.length);
+
+    await visitor.goto(app + detail);
+    await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
+    assert.ok([400, 401, 403, 404].includes((await readImage()).status), 'Draft image denied to anonymous');
+    await visitor.goto(app + '/browse?q=' + encodeURIComponent(title));
+    await visitor.getByText('No listings match your search').waitFor();
+
+    await owner.getByRole('button', { name: 'Actions' }).click();
+    await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
+    await owner.getByText('Aktiv', { exact: true }).waitFor();
+    await visitor.goto(app + '/browse');
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    await visitor.getByRole('link', { name: new RegExp(title) }).click();
+    await visitor.getByRole('link', { name: category.name }).waitFor();
+    await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
+      img.alt === alt && img.naturalWidth > 0), title);
+    const signed = await fetch(api + '/storage/v1/object/sign/listing-images/' + imagePath, {
+      method: 'POST', headers: {
+        apikey: anonKey, Authorization: 'Bearer ' + anonKey, 'Content-Type': 'application/json',
+      }, body: JSON.stringify({ expiresIn: 60 }),
+    });
+    assert.ok([400, 401, 403, 404].includes(signed.status), 'Visitor cannot mint a signed URL');
+
+    await login(other, a);
+    await other.goto(app + detail);
+    await other.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(await other.getByRole('link', { name: 'Edit listing' }).count(), 0);
+    await other.goto(app + '/sell?edit=' + id);
+    await other.getByRole('heading', { name: 'Du har ikke tilgang til å redigere annonsen' }).waitFor();
+    assert.equal(await other.getByRole('button', { name: 'Slett', exact: true }).count(), 0);
+
+    const rejected = await other.evaluate(async ({ api, anonKey, id, imagePath }) => {
+      const session = JSON.parse(localStorage.getItem('staesj-auth:' + api));
+      const headers = {
+        apikey: anonKey, Authorization: 'Bearer ' + session.access_token,
+        Prefer: 'return=representation', 'Content-Type': 'application/json',
+      };
+      const url = api + '/rest/v1/listings?id=eq.' + id;
+      const results = [];
+      for (const method of ['PATCH', 'DELETE']) {
+        const response = await fetch(url, {
+          method, headers, body: method === 'PATCH' ? JSON.stringify({ title: 'Uautorisert endring' }) : undefined,
+        });
+        results.push({ status: response.status, rows: await response.json() });
+      }
+      const foreignImage = await fetch(api + '/rest/v1/listings', {
+        method: 'POST', headers,
+        body: JSON.stringify({ title: 'Syntetisk annonse med fremmed bilde', image_paths: [imagePath] }),
+      });
+      return { results, foreignImage: { status: foreignImage.status, code: (await foreignImage.json()).code } };
+    }, { api, anonKey, id, imagePath });
+    assert.deepEqual(rejected.results, [{ status: 200, rows: [] }, { status: 200, rows: [] }]);
+    assert.deepEqual(rejected.foreignImage, { status: 400, code: '23514' });
+
+    await owner.goto(app + detail);
+    await owner.getByRole('heading', { name: title, exact: true }).waitFor();
+    await owner.getByRole('link', { name: 'Edit listing' }).click();
+    const field = owner.getByPlaceholder('Hva selger du?');
+    await owner.waitForFunction((title) => Array.from(document.querySelectorAll('input'))
+      .some((input) => input.placeholder === 'Hva selger du?' && input.value === title), title);
+    await field.fill(editedTitle);
+    await owner.getByRole('button', { name: 'Publiser endringer' }).click();
+    await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+
+    await visitor.goto(app + detail);
+    await visitor.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+    await owner.getByRole('button', { name: 'Actions' }).click();
+    await owner.getByRole('button', { name: 'Avpubliser' }).click();
+    await owner.getByRole('link', { name: new RegExp('^Lukket.*' + editedTitle) }).waitFor();
+
+    await visitor.goto(app + detail);
+    await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
+    await visitor.goto(app + '/browse?q=' + encodeURIComponent(title));
+    await visitor.getByText('No listings match your search').waitFor();
+    assert.ok([400, 401, 403, 404].includes((await readImage()).status), 'Unpublished image denied to anonymous');
+    await owner.goto(app + detail);
+    await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+    await owner.waitForFunction((alt) => Array.from(document.images).some((img) =>
+      img.alt === alt && img.naturalWidth > 0), editedTitle);
+    await owner.getByRole('button', { name: 'Logg ut' }).click();
+    await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
+    assert.deepEqual([...outside], [], 'App sends no Base44 or other service requests');
+    assert.deepEqual(browserErrors, []);
+  } catch (error) {
+    if (browserErrors.length) console.error('Browser errors:', browserErrors);
+    throw error;
+  } finally {
+    await browser.close();
+    const cleanup = await Promise.allSettled(users.map((id) => admin('/auth/v1/admin/users/' + id, 'DELETE')));
+    if (category) await admin('/rest/v1/categories?id=eq.' + category.id, 'DELETE');
+    if (imagePaths.size) await admin('/storage/v1/object/listing-images', 'DELETE', { prefixes: [...imagePaths] });
+    const failed = cleanup.filter((result) => result.status === 'rejected');
+    if (failed.length) throw new AggregateError(failed.map(({ reason }) => reason), 'Synthetic user cleanup failed');
+  }
+});

@@ -1,0 +1,96 @@
+const bucket = 'listing-images';
+const types = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const fields = 'id,seller_id,title,description,listing_type,price_minor,currency,category_id,condition,location,tags,status,created_at,image_paths,categories(name,slug)';
+
+function listing(row) {
+  return {
+    ...row,
+    price: row.price_minor === null ? null : row.price_minor / 100,
+    created_date: row.created_at,
+    category: row.categories?.name,
+    category_slug: row.categories?.slug,
+    images: row.image_paths,
+  };
+}
+
+export function createSupabaseMarketplace(url, anonKey, getSession) {
+  async function request(path, { method = 'GET', json, body, headers = {}, signal } = {}) {
+    const token = (await getSession())?.access_token ?? anonKey;
+    const response = await fetch(url + path, {
+      method, signal, cache: 'no-store', redirect: 'error',
+      headers: {
+        apikey: anonKey, Authorization: 'Bearer ' + token,
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
+      body: json === undefined ? body : JSON.stringify(json),
+    });
+    if (!response.ok) throw new Error('Forespørselen kunne ikke fullføres (' + response.status + ').');
+    return response;
+  }
+
+  async function rest(table, params, method = 'GET', json = undefined) {
+    const response = await request('/rest/v1/' + table + '?' + new URLSearchParams(params), {
+      method, json, headers: { Prefer: 'return=representation' },
+    });
+    return response.json();
+  }
+
+  async function change(id, method, payload) {
+    const [row] = await rest('listings', {
+      select: fields, ...(id ? { id: 'eq.' + id } : {}),
+    }, method, payload);
+    if (!row) throw new Error('Annonsen finnes ikke eller du mangler tilgang.');
+    return listing(row);
+  }
+
+  function imagePath(path) {
+    return path.split('/').map(encodeURIComponent).join('/');
+  }
+
+  return {
+    legacy: false,
+    categories: () => rest('categories', { order: 'sort_order,name', limit: '200' }),
+    async published(limit) {
+      return (await rest('listings', {
+        select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),
+      })).map(listing);
+    },
+    async owned(userId) {
+      return (await rest('listings', {
+        select: fields, seller_id: 'eq.' + userId, order: 'created_at.desc', limit: '100',
+      })).map(listing);
+    },
+    async listing(id) {
+      const [row] = await rest('listings', { select: fields, id: 'eq.' + id });
+      return row ? listing(row) : null;
+    },
+    save(id, value) {
+      const { title, description, listing_type, price, currency, category_id, condition,
+        location, tags, status, images } = value;
+      return change(id, id ? 'PATCH' : 'POST', {
+        title, description, listing_type, price_minor: Math.round(price * 100), currency, category_id,
+        condition, location, tags, status, image_paths: images,
+      });
+    },
+    setStatus: (id, status) => change(id, 'PATCH', { status }),
+    remove: (id) => change(id, 'DELETE'),
+    async uploadImage(file) {
+      const extension = types[file.type];
+      if (!extension || !file.size || file.size > 5242880) {
+        throw new Error('Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.');
+      }
+      const session = await getSession();
+      if (!session?.user.id) throw new Error('Logg inn for å laste opp bilder.');
+      const path = session.user.id + '/' + crypto.randomUUID() + '.' + extension;
+      await request('/storage/v1/object/' + bucket + '/' + imagePath(path), {
+        method: 'POST', body: file, headers: { 'Content-Type': file.type, 'cache-control': 'no-store' },
+      });
+      return path;
+    },
+    async downloadImage(path, signal) {
+      const response = await request('/storage/v1/object/authenticated/' + bucket + '/' + imagePath(path), { signal });
+      return response.blob();
+    },
+  };
+}

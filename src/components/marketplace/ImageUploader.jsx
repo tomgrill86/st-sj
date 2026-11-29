@@ -1,10 +1,10 @@
 import { UploadCloud, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { Image } from '@/components/ui/image';
+import { useMarketplace } from '@/lib/marketplaceData';
+import ListingImage from './ListingImage';
 
-// Uploads images via Base44 file storage and returns public URLs.
-export default function ImageUploader({ images = [], onChange, max = 8 }) {
+export default function ImageUploader({ images = [], onChange, onUploading = (_busy) => {}, max = 8 }) {
+  const market = useMarketplace();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -14,18 +14,19 @@ export default function ImageUploader({ images = [], onChange, max = 8 }) {
     const toUpload = Array.from(files).slice(0, remaining);
     if (!toUpload.length) return;
     setUploading(true);
+    onUploading(true);
     setError('');
+    const urls = [];
     try {
-      const urls = [];
       for (const file of toUpload) {
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        urls.push(file_url);
+        urls.push(await market.uploadImage(file));
       }
-      onChange([...images, ...urls]);
     } catch (e) {
-      setError('Upload failed. Please try again.');
+      setError(e?.message || 'Opplastingen feilet.');
     } finally {
+      if (urls.length) onChange([...images, ...urls]);
       setUploading(false);
+      onUploading(false);
       if (inputRef.current) inputRef.current.value = '';
     }
   };
@@ -48,9 +49,10 @@ export default function ImageUploader({ images = [], onChange, max = 8 }) {
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {images.map((url, idx) => (
           <div key={idx} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
-            <Image src={url} alt={`Image ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
+            <ListingImage src={url} alt={`Image ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
             <button
               type="button"
+              disabled={uploading}
               onClick={() => remove(idx)}
               className="absolute right-1.5 top-1.5 rounded-full bg-background/90 p-1 shadow-sm transition hover:bg-background"
               aria-label="Remove image"
@@ -63,6 +65,7 @@ export default function ImageUploader({ images = [], onChange, max = 8 }) {
             {idx > 0 && (
               <button
                 type="button"
+                disabled={uploading}
                 onClick={() => moveUp(idx)}
                 className="absolute bottom-1.5 right-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium opacity-0 transition group-hover:opacity-100"
               >
@@ -88,7 +91,7 @@ export default function ImageUploader({ images = [], onChange, max = 8 }) {
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         multiple
         className="hidden"
         onChange={(e) => e.target.files?.length && handleFiles(e.target.files)}

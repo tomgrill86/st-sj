@@ -80,6 +80,9 @@ export const AuthProvider = ({
             message: appError.message || 'Failed to load app'
           });
         }
+        setUser(null);
+        setIsAuthenticated(false);
+        setAuthChecked(true);
         setIsLoadingPublicSettings(false);
         setIsLoadingAuth(false);
       }
@@ -89,6 +92,9 @@ export const AuthProvider = ({
         type: 'unknown',
         message: error.message || 'An unexpected error occurred'
       });
+      setUser(null);
+      setIsAuthenticated(false);
+      setAuthChecked(true);
       setIsLoadingPublicSettings(false);
       setIsLoadingAuth(false);
     }
@@ -121,17 +127,11 @@ export const AuthProvider = ({
     }
   };
 
-  const logout = (shouldRedirect = true) => {
+  const logout = async (shouldRedirect = true) => {
+    await auth.logout(shouldRedirect ? window.location.href : undefined);
     setUser(null);
     setIsAuthenticated(false);
     
-    if (shouldRedirect) {
-      // Use the SDK's logout method which handles token cleanup and redirect
-      return auth.logout(window.location.href);
-    } else {
-      // Just remove the token without redirect
-      return auth.logout();
-    }
   };
 
   const navigateToLogin = () => {

@@ -1,7 +1,9 @@
+import { useMarketplace } from '@/lib/marketplaceData';
 import { Link } from 'react-router-dom';
 import { Wordmark } from '@/components/brand/Logo';
 
 export default function Footer() {
+  const { legacy } = useMarketplace();
   return (
     <footer className="hidden border-t border-border bg-background md:block">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -18,13 +20,13 @@ export default function Footer() {
               <ul className="mt-3 space-y-2 text-sm">
                 <li><Link to="/browse" className="text-muted-foreground transition hover:text-foreground">Bla gjennom</Link></li>
                 <li><Link to="/sell" className="text-muted-foreground transition hover:text-foreground">Legg ut annonse</Link></li>
-                <li><Link to="/favorites" className="text-muted-foreground transition hover:text-foreground">Favoritter</Link></li>
+                {legacy && <li><Link to="/favorites" className="text-muted-foreground transition hover:text-foreground">Favoritter</Link></li>}
               </ul>
             </div>
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Konto</h4>
               <ul className="mt-3 space-y-2 text-sm">
-                <li><Link to="/profile" className="text-muted-foreground transition hover:text-foreground">Profil</Link></li>
+                {legacy && <li><Link to="/profile" className="text-muted-foreground transition hover:text-foreground">Profil</Link></li>}
                 <li><Link to="/my-listings" className="text-muted-foreground transition hover:text-foreground">Mine annonser</Link></li>
                 <li><Link to="/login" className="text-muted-foreground transition hover:text-foreground">Logg inn</Link></li>
               </ul>

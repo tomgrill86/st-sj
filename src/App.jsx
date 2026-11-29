@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Link, Route, Routes } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -22,10 +22,18 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import { MarketplaceDataProvider } from '@/lib/marketplaceData';
 import { Navigate } from 'react-router-dom';
 
 // STÆSJ marketplace root — router & auth gate
-const AuthenticatedApp = () => {
+const Unavailable = () => (
+  <section className="mx-auto max-w-3xl px-4 py-12">
+    <h1 className="text-2xl font-semibold">Funksjonen er ikke tilgjengelig</h1>
+    <Link to="/browse" className="mt-4 inline-block underline">Til annonser</Link>
+  </section>
+);
+
+const AuthenticatedApp = ({ backend, legacy }) => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
   // Show loading spinner while checking app public settings or auth
@@ -48,27 +56,29 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // Render the main app
+  const auth = backend?.auth;
+  const legacyPage = (page) => legacy ? page : <Unavailable />;
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/login" element={<Login auth={auth} showGoogle={legacy} />} />
+      <Route path="/register" element={<Register auth={auth} showGoogle={legacy} confirmationViaLink={!legacy} />} />
+      <Route path="/forgot-password" element={<ForgotPassword auth={auth} />} />
+      <Route path="/reset-password" element={<ResetPassword auth={auth} recoveryReady={backend?.recoveryReady ?? null} />} />
 
+      <Route path="/auth/confirm" element={backend?.confirmed ? <Navigate to="/" replace /> : <Unavailable />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/browse" element={<Browse />} />
         <Route path="/listing/:id" element={<ListingDetail />} />
-        <Route path="/seller/:id" element={<SellerProfile />} />
+        <Route path="/seller/:id" element={legacyPage(<SellerProfile />)} />
 
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
           <Route path="/sell" element={<Sell />} />
           <Route path="/my-listings" element={<MyListings />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/favorites" element={<Favorites />} />
-          <Route path="/messages" element={<Messages />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/profile" element={legacyPage(<Profile />)} />
+          <Route path="/favorites" element={legacyPage(<Favorites />)} />
+          <Route path="/messages" element={legacyPage(<Messages />)} />
+          <Route path="/admin" element={legacyPage(<Admin />)} />
         </Route>
       </Route>
 
@@ -78,17 +88,23 @@ const AuthenticatedApp = () => {
 };
 
 
-function App() {
+function App({ backend, market }) {
+  const authOptions = backend ? {
+    auth: backend.auth, getPublicSettings: async () => null,
+    hasAuthToken: async () => Boolean(await backend.getSession()),
+  } : {};
 
   return (
-    <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <ScrollToTop />
-          <AuthenticatedApp />
-        </Router>
-        <Toaster />
-      </QueryClientProvider>
+    <AuthProvider {...authOptions}>
+      <MarketplaceDataProvider value={market}>
+        <QueryClientProvider client={queryClientInstance}>
+          <Router>
+            <ScrollToTop />
+            <AuthenticatedApp backend={backend} legacy={market.legacy} />
+          </Router>
+          <Toaster />
+        </QueryClientProvider>
+      </MarketplaceDataProvider>
     </AuthProvider>
   )
 }

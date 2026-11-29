@@ -5,10 +5,8 @@ on:
     branches: [migration/remove-base44]
     paths:
       - 'supabase/**'
-      - 'src/auth-preview/**'
-      - 'src/lib/AuthContext.jsx'
-      - 'src/lib/app-params.js'
-      - 'src/pages/**'
+      - 'src/**'
+      - 'vite.config.js'
       - 'vite.auth-preview.config.js'
       - 'package*.json'
       - '.github/workflows/supabase-tests.yml'
@@ -44,6 +42,18 @@ jobs:
           export SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
           export SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:?Missing local service role key}"
           node --test supabase/integration/marketplace-api.test.mjs
+      - name: Verify the ordinary marketplace app in Chromium
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
+          export SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:?Missing local service role key}"
+          export VITE_SUPABASE_URL=http://127.0.0.1:54321
+          export VITE_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --strictPort &
+          marketplace_pid=$!
+          trap 'kill "$marketplace_pid" 2>/dev/null || true; wait "$marketplace_pid" 2>/dev/null || true' EXIT
+          node --test supabase/integration/marketplace-browser.test.mjs
       - name: Verify Auth in Chromium using Mailpit
         run: |
           set -euo pipefail

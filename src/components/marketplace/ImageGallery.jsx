@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Image } from '@/components/ui/image';
+import ListingImage from './ListingImage';
 
 export default function ImageGallery({ images = [], title = '' }) {
   const [active, setActive] = useState(0);
@@ -11,12 +11,12 @@ export default function ImageGallery({ images = [], title = '' }) {
       </div>
     );
   }
-  const current = images[active];
+  const current = images[active] || images[0];
 
   return (
     <div className="space-y-3">
       <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
-        <Image src={current} alt={title} fittingType="fill" className="h-full w-full object-cover" />
+        <ListingImage src={current} alt={title} fittingType="fill" className="h-full w-full object-cover" />
         {images.length > 1 && (
           <>
             <button
@@ -47,7 +47,7 @@ export default function ImageGallery({ images = [], title = '' }) {
                 idx === active ? 'border-ring' : 'border-transparent hover:border-border'
               }`}
             >
-              <Image src={img} alt={`Thumbnail ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
+              <ListingImage src={img} alt={`Thumbnail ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>

@@ -2,15 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import { SlidersHorizontal, Package } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { useMarketplace } from '@/lib/marketplaceData';
 import ListingCard from '@/components/marketplace/ListingCard';
 import EmptyState from '@/components/marketplace/EmptyState';
 import { Button } from '@/components/ui/button';
-import { fetchCategories, CONDITION_LABELS, SORT_OPTIONS } from '@/lib/marketplace';
+import { CONDITION_LABELS, SORT_OPTIONS } from '@/lib/marketplace';
 
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'INR', 'BRL', 'ZAR', 'NGN', 'AED'];
+const CURRENCIES = ['NOK', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'INR', 'BRL', 'ZAR', 'NGN', 'AED'];
 
 export default function Browse() {
+  const market = useMarketplace();
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState({
     q: params.get('q') || '',
@@ -32,11 +33,11 @@ export default function Browse() {
      
   }, [filters]);
 
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: fetchCategories });
+  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
 
   const { data: listings = [], isLoading } = useQuery({
     queryKey: ['browse-listings'],
-    queryFn: () => base44.entities.Listing.filter({ status: 'published' }, '-created_date', 120),
+    queryFn: () => market.published(120),
   });
 
   // Resolve category name from slug
@@ -70,16 +71,6 @@ export default function Browse() {
     }
     return result;
   }, [listings, filters, categoryObj]);
-
-  // Sellers
-  const sellerIds = Array.from(new Set(filtered.map((l) => l.seller_id || l.created_by_id).filter(Boolean)));
-  const { data: sellers = [] } = useQuery({
-    queryKey: ['sellers', sellerIds.join(',')],
-    queryFn: () => Promise.all(sellerIds.map((id) => base44.entities.User.get(id).catch(() => null))),
-    enabled: sellerIds.length > 0,
-  });
-  const sellerMap = {};
-  sellers.forEach((s) => { if (s) sellerMap[s.id] = s; });
 
   const update = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const clearAll = () => setFilters({ q: '', category: '', condition: '', currency: '', minPrice: '', maxPrice: '', sort: 'newest' });
@@ -160,7 +151,7 @@ export default function Browse() {
           ) : filtered.length ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {filtered.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} seller={sellerMap[listing.seller_id || listing.created_by_id]} />
+                <ListingCard key={listing.id} listing={listing} />
               ))}
             </div>
           ) : (

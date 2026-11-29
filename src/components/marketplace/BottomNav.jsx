@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { useMarketplace } from '@/lib/marketplaceData';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { totalUnread } from '@/lib/messaging';
@@ -29,13 +30,14 @@ function NavItem({ to, icon: Icon, label, active, badge }) {
 }
 
 export default function BottomNav() {
+  const { legacy } = useMarketplace();
   const { pathname } = useLocation();
   const { user, isAuthenticated } = useAuth();
 
   const { data: conversations = [] } = useQuery({
     queryKey: ['nav-conversations'],
     queryFn: () => base44.entities.Conversation.list('-last_message_at', 50),
-    enabled: isAuthenticated,
+    enabled: legacy && isAuthenticated,
     staleTime: 20000,
   });
   const unread = totalUnread(conversations, user?.id);
@@ -63,8 +65,8 @@ export default function BottomNav() {
           <span className={cn('mt-1 text-[10px] font-medium', pathname.startsWith('/sell') ? 'text-accent' : 'text-muted-foreground')}>Selg</span>
         </Link>
 
-        <NavItem to="/messages" icon={MessageCircle} label="Meldinger" active={pathname.startsWith('/messages')} badge={unread} />
-        <NavItem to="/profile" icon={User} label="Profil" active={pathname.startsWith('/profile')} />
+        {legacy && <NavItem to="/messages" icon={MessageCircle} label="Meldinger" active={pathname.startsWith('/messages')} badge={unread} />}
+        <NavItem to={legacy ? "/profile" : isAuthenticated ? "/my-listings" : "/login"} icon={User} label={legacy ? "Profil" : isAuthenticated ? "Mine annonser" : "Logg inn"} active={pathname.startsWith(legacy ? "/profile" : "/my-listings")} />
       </div>
     </nav>
   );

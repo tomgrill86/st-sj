@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Plus, Package, MoreHorizontal, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+import { invalidateListings, useMarketplace } from '@/lib/marketplaceData';
 import { useAuth } from '@/lib/AuthContext';
 import ListingCard from '@/components/marketplace/ListingCard';
 import EmptyState from '@/components/marketplace/EmptyState';
@@ -11,25 +11,35 @@ import { STATUS_LABELS, STATUS_STYLES } from '@/lib/marketplace';
 
 export default function MyListings() {
   const { user } = useAuth();
+  const market = useMarketplace();
   const qc = useQueryClient();
   const [openMenu, setOpenMenu] = useState(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
 
   const { data: listings = [], isLoading } = useQuery({
-    queryKey: ['my-listings'],
-    queryFn: () => base44.entities.Listing.filter({ created_by_id: user.id }, '-created_date', 100),
+    queryKey: ['my-listings', user?.id],
+    queryFn: () => market.owned(user.id),
   });
 
-  const updateStatus = async (id, status) => {
-    await base44.entities.Listing.update(id, { status, ...(status === 'published' ? { published_at: new Date().toISOString() } : {}) });
-    qc.invalidateQueries({ queryKey: ['my-listings'] });
-    setOpenMenu(null);
+  const mutate = async (operation) => {
+    setPending(true);
+    setError('');
+    try {
+      await operation();
+      await invalidateListings(qc);
+      setOpenMenu(null);
+    } catch (failure) {
+      setError(failure?.message || 'Kunne ikke oppdatere annonsen.');
+    } finally {
+      setPending(false);
+    }
   };
 
-  const remove = async (id) => {
-    if (!confirm('Delete this listing permanently?')) return;
-    await base44.entities.Listing.delete(id);
-    qc.invalidateQueries({ queryKey: ['my-listings'] });
-    setOpenMenu(null);
+  const updateStatus = (id, status) => mutate(() => market.setStatus(id, status));
+
+  const remove = (id) => {
+    if (confirm('Slette denne annonsen permanent?')) return mutate(() => market.remove(id));
   };
 
   const drafts = listings.filter((l) => l.status === 'draft');
@@ -58,12 +68,12 @@ export default function MyListings() {
                       <Link to={`/listing/${listing.id}`} className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted"><Eye className="h-3.5 w-3.5" />View</Link>
                       <Link to={`/sell?edit=${listing.id}`} className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted"><Pencil className="h-3.5 w-3.5" />Edit</Link>
                       {listing.status === 'draft' && (
-                        <button onClick={() => updateStatus(listing.id, 'published')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Publish</button>
+                        <button disabled={pending} onClick={() => updateStatus(listing.id, 'published')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Publiser</button>
                       )}
                       {listing.status === 'published' && (
-                        <button onClick={() => updateStatus(listing.id, 'closed')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Close</button>
+                        <button disabled={pending} onClick={() => updateStatus(listing.id, 'closed')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Avpubliser</button>
                       )}
-                      <button onClick={() => remove(listing.id)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-destructive hover:bg-muted"><Trash2 className="h-3.5 w-3.5" />Delete</button>
+                      <button disabled={pending} onClick={() => remove(listing.id)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-destructive hover:bg-muted"><Trash2 className="h-3.5 w-3.5" />Slett</button>
                     </div>
                   )}
                 </div>
@@ -89,6 +99,7 @@ export default function MyListings() {
         </Button>
       </div>
 
+      {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
       {isLoading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />)}</div>
       ) : listings.length ? (

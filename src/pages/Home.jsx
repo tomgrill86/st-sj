@@ -1,34 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Package } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { useMarketplace } from '@/lib/marketplaceData';
 import SearchBar from '@/components/marketplace/SearchBar';
 import CategoryGrid from '@/components/marketplace/CategoryGrid';
 import ListingCard from '@/components/marketplace/ListingCard';
 import EmptyState from '@/components/marketplace/EmptyState';
 import { Wordmark } from '@/components/brand/Logo';
-import { fetchCategories } from '@/lib/marketplace';
 
 export default function Home() {
+  const market = useMarketplace();
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
-    queryFn: fetchCategories,
+    queryFn: async () => market.categories(),
   });
 
   const { data: recent = [] } = useQuery({
     queryKey: ['recent-listings'],
-    queryFn: () => base44.entities.Listing.filter({ status: 'published' }, '-created_date', 12),
+    queryFn: () => market.published(12),
   });
-
-  // Resolve sellers for the recent listings
-  const sellerIds = Array.from(new Set(recent.map((l) => l.seller_id || l.created_by_id).filter(Boolean)));
-  const { data: sellers = [] } = useQuery({
-    queryKey: ['sellers', sellerIds.join(',')],
-    queryFn: () => Promise.all(sellerIds.map((id) => base44.entities.User.get(id).catch(() => null))),
-    enabled: sellerIds.length > 0,
-  });
-  const sellerMap = {};
-  sellers.forEach((s) => { if (s) sellerMap[s.id] = s; });
 
   return (
     <div>
@@ -74,7 +64,7 @@ export default function Home() {
           {recent.length ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {recent.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} seller={sellerMap[listing.seller_id || listing.created_by_id]} />
+                <ListingCard key={listing.id} listing={listing} />
               ))}
             </div>
           ) : (

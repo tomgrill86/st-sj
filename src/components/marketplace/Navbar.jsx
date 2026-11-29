@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Search, Plus, Heart, Shield, MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
+import { useMarketplace } from '@/lib/marketplaceData';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ThemeToggle from './ThemeToggle';
@@ -13,6 +14,8 @@ import { totalUnread } from '@/lib/messaging';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { legacy } = useMarketplace();
+  const [logoutError, setLogoutError] = useState(false);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
 
@@ -24,11 +27,11 @@ export default function Navbar() {
   const { data: conversations = [] } = useQuery({
     queryKey: ['nav-conversations'],
     queryFn: () => base44.entities.Conversation.list('-last_message_at', 50),
-    enabled: isAuthenticated,
+    enabled: legacy && isAuthenticated,
     staleTime: 20000,
   });
   const unread = totalUnread(conversations, user?.id);
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = legacy && user?.role === 'admin';
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-xl">
@@ -49,7 +52,8 @@ export default function Navbar() {
         </form>
 
         <div className="ml-auto flex items-center gap-1.5">
-          {isAuthenticated && (
+          {logoutError && <span role="alert" className="text-sm text-destructive">Utlogging feilet</span>}
+          {legacy && isAuthenticated && (
             <Button asChild variant="ghost" size="sm" className="relative hidden sm:flex">
               <Link to="/messages">
                 <MessageCircle className="mr-2 h-4 w-4" />Meldinger
@@ -57,7 +61,7 @@ export default function Navbar() {
               </Link>
             </Button>
           )}
-          {isAuthenticated && (
+          {legacy && isAuthenticated && (
             <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
               <Link to="/favorites"><Heart className="mr-2 h-4 w-4" />Favoritter</Link>
             </Button>
@@ -68,20 +72,24 @@ export default function Navbar() {
               <Button asChild size="sm" className="hidden sm:flex">
                 <Link to="/sell"><Plus className="mr-1.5 h-4 w-4" />Selg stæsj</Link>
               </Button>
-              <Link to="/profile" className="ml-1 hidden sm:block">
+              {!legacy && <Button asChild variant="ghost" size="sm" className="hidden sm:flex"><Link to="/my-listings">Mine annonser</Link></Button>}
+              {legacy && <Link to="/profile" className="ml-1 hidden sm:block">
                 <Avatar className="h-9 w-9 border border-border">
                   {user?.avatar_url ? <AvatarImage src={user.avatar_url} /> : null}
                   <AvatarFallback className="bg-muted text-xs font-medium">
                     {userDisplayName(user)?.charAt(0)?.toUpperCase() || 'S'}
                   </AvatarFallback>
                 </Avatar>
-              </Link>
+              </Link>}
               {isAdmin && (
                 <Button asChild variant="ghost" size="icon" className="hidden sm:flex" aria-label="Admin">
                   <Link to="/admin"><Shield className="h-5 w-5" /></Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={() => logout()} className="hidden sm:flex">
+              <Button variant="ghost" size="sm" onClick={async () => {
+                setLogoutError(false);
+                try { await logout(); } catch { setLogoutError(true); }
+              }}>
                 Logg ut
               </Button>
             </>

@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Trash2, Save, Send } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
+import { invalidateListings, useMarketplace } from '@/lib/marketplaceData';
 import { useAuth } from '@/lib/AuthContext';
 import ImageUploader from '@/components/marketplace/ImageUploader';
 import ListingAssistant from '@/components/marketplace/ListingAssistant';
 import { Button } from '@/components/ui/button';
-import { fetchCategories, CONDITION_LABELS } from '@/lib/marketplace';
+import { CONDITION_LABELS } from '@/lib/marketplace';
 
 const emptyForm = {
   title: '',
@@ -29,28 +29,31 @@ export default function Sell() {
   const editId = params.get('edit');
   const navigate = useNavigate();
   const { user } = useAuth();
+  const market = useMarketplace();
   const qc = useQueryClient();
 
   const [form, setForm] = useState(emptyForm);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: fetchCategories });
+  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
 
-  const { data: existing } = useQuery({
-    queryKey: ['listing', editId],
-    queryFn: () => base44.entities.Listing.get(editId),
+  const { data: existing, isPending } = useQuery({
+    queryKey: ['listing', editId, user?.id],
+    queryFn: () => market.listing(editId),
     enabled: !!editId,
   });
 
   useEffect(() => {
-    if (existing) {
+    if (!editId) setForm(emptyForm);
+    else if (existing) {
       setForm({
         title: existing.title || '',
         description: existing.description || '',
-        listing_type: 'good',
+        listing_type: existing.listing_type || 'good',
         price: existing.price ?? '',
-        currency: 'NOK',
+        currency: existing.currency || 'NOK',
         category_id: existing.category_id || '',
         category: existing.category || '',
         subcategory: existing.subcategory || '',
@@ -60,7 +63,7 @@ export default function Sell() {
         tags: (existing.tags || []).join(', '),
       });
     }
-  }, [existing]);
+  }, [editId, existing]);
 
   const update = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -73,9 +76,9 @@ export default function Sell() {
   const buildPayload = (status) => ({
     title: form.title.trim(),
     description: form.description.trim(),
-    listing_type: 'good',
+    listing_type: form.listing_type,
     price: form.price === '' ? 0 : Number(form.price),
-    currency: 'NOK',
+    currency: form.currency,
     category_id: form.category_id || null,
     category: form.category || null,
     subcategory: form.subcategory.trim() || null,
@@ -90,26 +93,22 @@ export default function Sell() {
 
   const validate = (forPublish) => {
     if (!form.title.trim() || form.title.trim().length < 3) return 'Tittelen må være minst 3 tegn.';
-    if (form.price === '' || Number(form.price) < 0) return 'Vennligst fyll inn gyldig pris.';
+    if (form.price === '' || !Number.isSafeInteger(Math.round(Number(form.price) * 100)) || Number(form.price) < 0) return 'Vennligst fyll inn gyldig pris.';
     if (forPublish && !form.description.trim()) return 'Legg til en beskrivelse før du publiserer.';
     if (forPublish && (!form.images || form.images.length === 0)) return 'Legg til minst ett bilde før du publiserer.';
     return '';
   };
 
+  const canEdit = !editId || (existing && (market.legacy ? existing.created_by_id : existing.seller_id) === user?.id);
   const save = async (status) => {
+    if (!canEdit || saving || uploading) return;
     const err = validate(status === 'published');
     if (err) { setError(err); return; }
     setError('');
     setSaving(true);
     try {
-      if (editId) {
-        await base44.entities.Listing.update(editId, buildPayload(status));
-      } else {
-        await base44.entities.Listing.create(buildPayload(status));
-      }
-      qc.invalidateQueries({ queryKey: ['my-listings'] });
-      qc.invalidateQueries({ queryKey: ['browse-listings'] });
-      qc.invalidateQueries({ queryKey: ['recent-listings'] });
+      await market.save(editId, buildPayload(status));
+      await invalidateListings(qc);
       navigate('/my-listings');
     } catch (e) {
       setError(e?.message || 'Noe gikk galt. Prøv igjen.');
@@ -119,12 +118,12 @@ export default function Sell() {
   };
 
   const remove = async () => {
-    if (!editId) return;
+    if (!editId || !canEdit || saving || uploading) return;
     if (!confirm('Slette denne annonsen permanent?')) return;
     setSaving(true);
     try {
-      await base44.entities.Listing.delete(editId);
-      qc.invalidateQueries({ queryKey: ['my-listings'] });
+      await market.remove(editId);
+      await invalidateListings(qc);
       navigate('/my-listings');
     } catch (e) {
       setError(e?.message || 'Kunne ikke slette annonsen.');
@@ -136,6 +135,9 @@ export default function Sell() {
     setForm((f) => ({ ...f, ...d }));
   };
 
+  if (editId && isPending) return <p className="p-8">Laster annonse…</p>;
+  if (!canEdit) return <h1 className="p-8 text-2xl">Du har ikke tilgang til å redigere annonsen</h1>;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8">
@@ -145,12 +147,12 @@ export default function Sell() {
 
       {error && <div className="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+      <div className={market.legacy ? "grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]" : "max-w-3xl"}>
         <div className="space-y-6">
           {/* Images */}
           <div className="rounded-2xl border border-border/60 bg-card p-5">
             <label className="mb-3 block text-sm font-semibold">Bilder</label>
-            <ImageUploader images={form.images} onChange={(imgs) => update('images', imgs)} />
+            <ImageUploader onUploading={setUploading} images={form.images} onChange={(imgs) => update('images', imgs)} />
           </div>
 
           {/* Title */}
@@ -174,8 +176,8 @@ export default function Sell() {
           {/* Category + condition */}
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border/60 bg-card p-5 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">Kategori</label>
-              <select value={form.category_id} onChange={(e) => onCategoryChange(e.target.value)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring">
+              <label htmlFor="listing-category" className="mb-1.5 block text-sm font-medium">Kategori</label>
+              <select id="listing-category" value={form.category_id} onChange={(e) => onCategoryChange(e.target.value)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring">
                 <option value="">Velg kategori</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -186,10 +188,10 @@ export default function Sell() {
                 {Object.entries(CONDITION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
-            <div>
+            {market.legacy && <div>
               <label className="mb-1.5 block text-sm font-medium">Underkategori (valgfritt)</label>
               <input value={form.subcategory} onChange={(e) => update('subcategory', e.target.value)} placeholder="f.eks. Sedan, Smarttelefon" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
-            </div>
+            </div>}
             <div>
               <label className="mb-1.5 block text-sm font-medium">Sted</label>
               <input value={form.location} onChange={(e) => update('location', e.target.value)} placeholder="By, Land" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
@@ -204,14 +206,14 @@ export default function Sell() {
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={() => save('published')} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90">
+            <Button onClick={() => save('published')} disabled={saving || uploading} className="bg-accent text-accent-foreground hover:bg-accent/90">
               <Send className="mr-2 h-4 w-4" />{editId ? 'Publiser endringer' : 'Publiser annonse'}
             </Button>
-            <Button onClick={() => save('draft')} disabled={saving} variant="outline">
+            <Button onClick={() => save('draft')} disabled={saving || uploading} variant="outline">
               <Save className="mr-2 h-4 w-4" />Lagre utkast
             </Button>
             {editId && (
-              <Button onClick={remove} disabled={saving} variant="ghost" className="text-destructive hover:text-destructive">
+              <Button onClick={remove} disabled={saving || uploading} variant="ghost" className="text-destructive hover:text-destructive">
                 <Trash2 className="mr-2 h-4 w-4" />Slett
               </Button>
             )}
@@ -223,9 +225,7 @@ export default function Sell() {
           </div>
         </div>
 
-        <div className="min-w-0">
-          <ListingAssistant form={form} onApply={applyDraft} />
-        </div>
+        {market.legacy && <div className="min-w-0"><ListingAssistant form={form} onApply={applyDraft} /></div>}
       </div>
     </div>
   );

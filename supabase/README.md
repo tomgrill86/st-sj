@@ -23,5 +23,15 @@ lokale `ANON_KEY` fra `supabase status -o env` og kjør `npm run dev:auth-previe
 bekreftelses- og gjenopprettingslenkene for testbrukere. Åpne lenken i samme
 nettleserkontekst slik at PKCE-verifikatoren er tilgjengelig.
 
-Forhåndsvisningen bruker appens AuthContext og skjemaer med lokal Supabase
-Auth. Markedsplassens ordinære inngang og dataflyt bruker foreløpig Base44.
+Den ordinære appen bruker Supabase for e-postinnlogging, annonser,
+kategorier og bilder. Start den med `npm run dev -- --host 127.0.0.1 --strictPort`
+og sett `VITE_SUPABASE_URL=http://127.0.0.1:54321` og
+`VITE_SUPABASE_ANON_KEY` til den lokale klientnøkkelen. Base44 kan bare
+velges eksplisitt med Vite-modusen `base44-legacy`.
+
+Kjør `node --test supabase/integration/marketplace-browser.test.mjs` med
+den ordinære Vite-serveren og de samme lokale testnøklene som for REST-testen.
+Denne testen krever Chromium fra `npx playwright install chromium`.
+Annonsenes bilder ligger i en privat bucket. Ny nedlasting sjekker alltid om
+bildet tilhører brukeren eller en publisert annonse. Bilder som er lastet opp
+uten å bli knyttet til en annonse, blir værende private.
