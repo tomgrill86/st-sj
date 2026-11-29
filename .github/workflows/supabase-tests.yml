@@ -37,6 +37,13 @@ jobs:
         run: supabase start
       - name: Verify local marketplace policies
         run: supabase test db
+      - name: Verify marketplace RLS through REST
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
+          export SUPABASE_SERVICE_ROLE_KEY="${SERVICE_ROLE_KEY:?Missing local service role key}"
+          node --test supabase/integration/marketplace-api.test.mjs
       - name: Verify Auth in Chromium using Mailpit
         run: |
           set -euo pipefail
