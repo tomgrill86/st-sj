@@ -1,0 +1,30 @@
+name: STÆSJ Supabase RLS
+
+on:
+  push:
+    branches: [migration/remove-base44]
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/supabase-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: '^2'
+      - name: Start local Supabase
+        run: supabase start
+      - name: Verify local marketplace policies
+        run: supabase test db
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
