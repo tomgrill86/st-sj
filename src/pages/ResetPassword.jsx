@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Lock, Loader2, AlertTriangle } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 
-export default function ResetPassword() {
+export default function ResetPassword({ auth = base44.auth, recoveryReady = null } = {}) {
   const [searchParams] = useSearchParams();
   const resetToken = searchParams.get("token");
 
@@ -25,7 +25,7 @@ export default function ResetPassword() {
     }
     setLoading(true);
     try {
-      await base44.auth.resetPassword({ resetToken, newPassword });
+      await auth.resetPassword({ resetToken, newPassword });
       window.location.href = "/login";
     } catch (err) {
       setError(err.message || "Failed to reset password");
@@ -34,7 +34,7 @@ export default function ResetPassword() {
     }
   };
 
-  if (!resetToken) {
+  if (!(recoveryReady ?? Boolean(resetToken))) {
     return (
       <AuthLayout
         icon={AlertTriangle}

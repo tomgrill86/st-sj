@@ -1,23 +1,34 @@
-name: STÆSJ Supabase RLS
+name: STÆSJ Supabase validation
 
 on:
   push:
     branches: [migration/remove-base44]
     paths:
       - 'supabase/**'
+      - 'src/auth-preview/**'
+      - 'src/lib/AuthContext.jsx'
+      - 'src/pages/**'
+      - 'vite.auth-preview.config.js'
+      - 'package*.json'
       - '.github/workflows/supabase-tests.yml'
 
 permissions:
   contents: read
 
 jobs:
-  rls:
+  local-supabase:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v3
         with:
           version: '^2'
@@ -25,6 +36,15 @@ jobs:
         run: supabase start
       - name: Verify local marketplace policies
         run: supabase test db
+      - name: Verify Auth in Chromium using Mailpit
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env)"
+          export VITE_LOCAL_SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
+          npm run dev:auth-preview &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          node --test supabase/integration/auth-browser.test.mjs
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
