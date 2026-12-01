@@ -3,13 +3,14 @@ import { useRef, useState } from 'react';
 import { useMarketplace } from '@/lib/marketplaceData';
 import ListingImage from './ListingImage';
 
-export default function ImageUploader({ images = [], onChange, onUploading = (_busy) => {}, max = 8 }) {
+export default function ImageUploader({ images = [], onChange, onUploading = (_busy) => {}, max = 8, disabled = false }) {
   const market = useMarketplace();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
   const handleFiles = async (files) => {
+    if (disabled || uploading) return;
     const remaining = max - images.length;
     const toUpload = Array.from(files).slice(0, remaining);
     if (!toUpload.length) return;
@@ -57,7 +58,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
             <ListingImage src={url} alt={`Image ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
             <button
               type="button"
-              disabled={uploading}
+              disabled={disabled || uploading}
               onClick={() => remove(idx)}
               className="absolute right-1.5 top-1.5 rounded-full bg-background/90 p-1 shadow-sm transition hover:bg-background"
               aria-label="Remove image"
@@ -70,7 +71,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
             {idx > 0 && (
               <button
                 type="button"
-                disabled={uploading}
+                disabled={disabled || uploading}
                 onClick={() => moveUp(idx)}
                 className="absolute bottom-1.5 right-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium opacity-0 transition group-hover:opacity-100"
               >
@@ -84,7 +85,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            disabled={uploading}
+            disabled={disabled || uploading}
             className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/30 text-muted-foreground transition hover:border-ring hover:bg-muted/50 disabled:opacity-50"
           >
             <UploadCloud className="h-6 w-6" />
@@ -97,6 +98,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
         ref={inputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
+        disabled={disabled || uploading}
         multiple
         className="hidden"
         onChange={(e) => e.target.files?.length && handleFiles(e.target.files)}

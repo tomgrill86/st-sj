@@ -116,8 +116,22 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     const download = api + '/storage/v1/object/authenticated/listing-images/' + imagePath;
     const readImage = () => fetch(download, { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } });
 
-    await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+    const { promise: allowDraftSave, resolve: releaseDraftSave } = Promise.withResolvers();
+    const listingRequests = (url) => url.origin === api && url.pathname === '/rest/v1/listings';
+    await owner.route(listingRequests, async (route) => {
+      if (route.request().method() === 'POST') await allowDraftSave;
+      await route.continue();
+    });
+    try {
+      await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+      assert.ok(await owner.getByRole('button', { name: 'Add image' }).isDisabled());
+      assert.ok(await owner.getByRole('button', { name: 'Remove image' }).isDisabled());
+      assert.ok(await owner.locator('input[type=file]').isDisabled());
+    } finally {
+      releaseDraftSave();
+    }
     await owner.getByRole('heading', { name: title, exact: true }).waitFor();
+    await owner.unroute(listingRequests);
     const detail = await owner.getByRole('link', { name: new RegExp(title) }).getAttribute('href');
     assert.ok(detail?.startsWith('/listing/'));
     const id = detail.slice('/listing/'.length);

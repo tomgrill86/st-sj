@@ -152,7 +152,7 @@ export default function Sell() {
           {/* Images */}
           <div className="rounded-2xl border border-border/60 bg-card p-5">
             <label className="mb-3 block text-sm font-semibold">Bilder</label>
-            <ImageUploader onUploading={setUploading} images={form.images} onChange={(imgs) => update('images', imgs)} />
+            <ImageUploader disabled={saving} onUploading={setUploading} images={form.images} onChange={(imgs) => update('images', imgs)} />
           </div>
 
           {/* Title */}
