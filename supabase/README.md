@@ -32,6 +32,11 @@ velges eksplisitt med Vite-modusen `base44-legacy`.
 Kjør `node --test supabase/integration/marketplace-browser.test.mjs` med
 den ordinære Vite-serveren og de samme lokale testnøklene som for REST-testen.
 Denne testen krever Chromium fra `npx playwright install chromium`.
+Med samme ordinære Vite-server og Chromium kan du kjøre
+`node --test supabase/integration/auth-browser.test.mjs`. Den bruker lokal
+Mailpit til å bekrefte e-post og gjenopprette passord, og sjekker tilgangen
+til Mine annonser før og etter innlogging.
+
 Annonsenes bilder ligger i en privat bucket. Ny nedlasting sjekker alltid om
 bildet tilhører brukeren eller en publisert annonse. Bilder som er lastet opp
 uten å bli knyttet til en annonse, blir værende private.

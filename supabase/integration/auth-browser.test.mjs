@@ -8,13 +8,13 @@ const app = 'http://127.0.0.1:5173';
 const auth = 'http://127.0.0.1:54321';
 const mailpit = 'http://127.0.0.1:54324';
 
-async function waitForPreview() {
+async function waitForMarketplaceApp() {
   for (let attempt = 0; attempt < 40; attempt++) {
     const response = await fetch(app, { signal: AbortSignal.timeout(1000) }).catch(() => null);
-    if (response?.ok && (await response.text()).includes('/src/auth-preview/main.jsx')) return;
+    if (response?.ok && (await response.text()).includes('/src/main.jsx')) return;
     await wait(500);
   }
-  assert.fail('Local Auth preview did not start');
+  assert.fail('The ordinary STÆSJ app did not start');
 }
 
 async function openMailLink(page, email, type) {
@@ -38,8 +38,8 @@ async function openMailLink(page, email, type) {
   assert.fail('Missing local email for ' + type);
 }
 
-test('STÆSJ registration, local email confirmation, password recovery and logout', { timeout: 90_000 }, async () => {
-  await waitForPreview();
+test('ordinary STÆSJ app confirms email, recovers passwords and protects My listings', { timeout: 90_000 }, async () => {
+  await waitForMarketplaceApp();
   const email = 'browser-' + randomUUID() + '@staesj.invalid';
   const password = 'Old-' + randomUUID();
   const newPassword = 'New-' + randomUUID();
@@ -47,14 +47,17 @@ test('STÆSJ registration, local email confirmation, password recovery and logou
 
   try {
     const context = await browser.newContext();
-    await context.route('**/*', (route) =>
-      [app, auth].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort());
+    await context.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if ((url.origin === app && !url.pathname.startsWith('/api/')) || url.origin === auth) return route.continue();
+      return route.abort();
+    });
     const page = await context.newPage();
-    page.on('pageerror', (error) => console.error('Auth preview:', error.message));
     const heading = (name) => page.getByRole('heading', { name, exact: true });
     const button = (name) => page.getByRole('button', { name, exact: true });
 
-    await page.goto(app);
+    const myListings = app + '/my-listings';
+    await page.goto(myListings);
     await heading('Welcome back').waitFor();
     await page.goto(app + '/reset-password?code=invalid');
     await heading('Invalid reset link').waitFor();
@@ -67,12 +70,13 @@ test('STÆSJ registration, local email confirmation, password recovery and logou
     await button('Create account').click();
     await heading('Verify your email').waitFor();
     await openMailLink(page, email, 'signup');
-    await heading('STÆSJ testkonto').waitFor();
-    await page.getByText(email, { exact: true }).waitFor();
+    await page.waitForURL(app + '/');
     assert.equal(new URL(page.url()).search, '');
+    await page.goto(myListings);
+    await heading('My listings').waitFor();
     await button('Logg ut').click();
-    await heading('Welcome back').waitFor();
-    await page.goto(app);
+    await page.waitForURL(app + '/');
+    await page.goto(myListings);
     await heading('Welcome back').waitFor();
 
     await page.getByRole('link', { name: 'Forgot password?' }).click();
@@ -84,7 +88,7 @@ test('STÆSJ registration, local email confirmation, password recovery and logou
     assert.equal(new URL(page.url()).search, '');
 
     const secondTab = await context.newPage();
-    await secondTab.goto(app);
+    await secondTab.goto(myListings);
     await secondTab.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor();
     await secondTab.close();
 
@@ -99,9 +103,11 @@ test('STÆSJ registration, local email confirmation, password recovery and logou
     await page.getByText('Invalid login credentials', { exact: true }).waitFor();
     await page.getByLabel('Password', { exact: true }).fill(newPassword);
     await button('Log in').click();
-    await heading('STÆSJ testkonto').waitFor();
+    await page.waitForURL(app + '/');
+    await page.goto(myListings);
+    await heading('My listings').waitFor();
     await page.reload();
-    await page.getByText(email, { exact: true }).waitFor();
+    await heading('My listings').waitFor();
   } finally {
     await browser.close();
   }

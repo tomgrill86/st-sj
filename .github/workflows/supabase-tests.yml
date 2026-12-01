@@ -65,14 +65,15 @@ jobs:
           name: marketplace-browser
           path: ${{ runner.temp }}/staesj-marketplace-browser/
           if-no-files-found: error
-      - name: Verify Auth in Chromium using Mailpit
+      - name: Verify Auth in the ordinary app using Chromium and Mailpit
         run: |
           set -euo pipefail
           eval "$(supabase status -o env)"
-          export VITE_LOCAL_SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
-          npm run dev:auth-preview &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          export VITE_SUPABASE_URL=http://127.0.0.1:54321
+          export VITE_SUPABASE_ANON_KEY="${ANON_KEY:?Missing local anonymous key}"
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --strictPort &
+          marketplace_pid=$!
+          trap 'kill "$marketplace_pid" 2>/dev/null || true; wait "$marketplace_pid" 2>/dev/null || true' EXIT
           node --test supabase/integration/auth-browser.test.mjs
       - name: Stop local Supabase
         if: always()
