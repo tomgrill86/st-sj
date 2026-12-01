@@ -13,8 +13,13 @@ STÆSJ is a Norwegian marketplace for creating, publishing and managing listings
 - main: 6d06004a910c254240f665c03a4dcc1d898fc29c.
 - GitHub Actions run 41734891295 (2026-11-03): npm ci, typecheck, lint, build and npm test passed on Node 22; npm audit failed with 1 high and 8 moderate findings. Node 20 matrix job cancelled after its audit failed.
 - Existing npm test only targets E2EE tests; marketplace, Auth, RLS, Storage and payment integration tests must be added.
-- Current workflow triggers on main pushes and PRs targeting main, not isolated migration branch pushes.
+- The original workflow covered main pushes and PRs targeting main. See Current validation for migration-branch coverage.
 - Base44 SDK and Vite plugin, client, AuthContext and entity definitions remain in source. No runtime independence has been demonstrated.
+
+## Current validation (2026-12-01)
+- [Node.js CI](.github/workflows/node.js.yml) runs on migration branch pushes with Node 22. [Run 46549648146](https://github.com/tomgrill86/st-sj/actions/runs/46549648146) passed on `37867bdbe187f236dc049673f681f0c2b8ac8a47`.
+- [Supabase validation](.github/workflows/supabase-tests.yml) runs on migration branch pushes that change relevant files. [Run 46323648722](https://github.com/tomgrill86/st-sj/actions/runs/46323648722) passed on `ff9da0ff6799b6d10b6a39074865dc28f80a7ec4` with the local database, REST and Chromium checks.
+- See [README.md](README.md) for Node checks and [supabase/README.md](supabase/README.md) for local integration testing.
 
 ## Ordered migration plan
 1. Establish branch-only, least-privilege CI without production credentials or Base44 network calls; review package lock and resolve audit findings with targeted changes. Do not use npm audit fix --force blindly.
