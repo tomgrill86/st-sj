@@ -17,7 +17,7 @@ export default function MyListings() {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
 
-  const { data: listings = [], isLoading } = useQuery({
+  const { data: listings = [], isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['my-listings', user?.id],
     queryFn: () => market.owned(user.id),
   });
@@ -102,6 +102,11 @@ export default function MyListings() {
       {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
       {isLoading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />)}</div>
+      ) : isError && !listings.length ? (
+        <div className="space-y-3">
+          <p role="alert" className="text-destructive">Kunne ikke hente annonsene dine.</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Prøv igjen</Button>
+        </div>
       ) : listings.length ? (
         <>
           <Section title="Active" items={active} emptyText="No active listings." />

@@ -136,6 +136,17 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     assert.ok(detail?.startsWith('/listing/'));
     const id = detail.slice('/listing/'.length);
 
+    await owner.route(listingRequests, (route) => route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
+    }));
+    await owner.reload();
+    await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsene dine.' }).waitFor();
+    assert.equal(await owner.getByText("You haven't listed anything yet").count(), 0);
+    await owner.unroute(listingRequests);
+    await owner.getByRole('button', { name: 'Prøv igjen' }).click();
+    await owner.getByRole('heading', { name: title, exact: true }).waitFor();
+
     await visitor.goto(app + detail);
     await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
     assert.ok([400, 401, 403, 404].includes((await readImage()).status), 'Draft image denied to anonymous');
