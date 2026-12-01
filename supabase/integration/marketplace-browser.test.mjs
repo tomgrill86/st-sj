@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import test from 'node:test';
 import { chromium } from 'playwright';
@@ -52,6 +53,8 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
   let category;
   const outside = new Set();
   const browserErrors = [];
+  const pages = new Map();
+  const artifactDir = process.env.STAESJ_BROWSER_ARTIFACT_DIR;
   const executablePath = process.env.STAESJ_CHROMIUM_PATH;
   const browser = await chromium.launch(executablePath ? { executablePath } : {});
 
@@ -63,7 +66,7 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     return { ...user, password };
   }
 
-  async function newPage() {
+  async function newPage(role) {
     const context = await browser.newContext();
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
@@ -73,6 +76,7 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
       return route.abort();
     });
     const page = await context.newPage();
+    pages.set(role, page);
     page.on('pageerror', (error) => browserErrors.push(error.message));
     page.on('response', (response) => {
       const path = new URL(response.url()).pathname;
@@ -89,10 +93,10 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     [category] = await admin('/rest/v1/categories', 'POST', {
       name: 'Syntetisk utstyr', slug: 'test-' + randomUUID(),
     });
-    const owner = await newPage();
-    const other = await newPage();
-    const visitor = await newPage();
-    await login(owner, b);
+    const owner = await newPage('owner');
+    const other = await newPage('other');
+    const visitor = await newPage('visitor');
+    await login(owner, a);
 
     const title = 'Syntetisk STÆSJ ' + randomUUID();
     const editedTitle = title + ' redigert';
@@ -120,6 +124,12 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     await visitor.goto(app + '/browse?q=' + encodeURIComponent(title));
     await visitor.getByText('No listings match your search').waitFor();
 
+    await login(other, b);
+    await other.goto(app + detail);
+    await other.getByRole('heading', { name: 'Listing not available' }).waitFor();
+    await other.goto(app + '/browse?q=' + encodeURIComponent(title));
+    await other.getByText('No listings match your search').waitFor();
+
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
     await owner.getByText('Aktiv', { exact: true }).waitFor();
@@ -136,7 +146,6 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     });
     assert.ok([400, 401, 403, 404].includes(signed.status), 'Visitor cannot mint a signed URL');
 
-    await login(other, a);
     await other.goto(app + detail);
     await other.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(await other.getByRole('link', { name: 'Edit listing' }).count(), 0);
@@ -177,7 +186,11 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     await owner.getByRole('button', { name: 'Publiser endringer' }).click();
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
 
-    await visitor.goto(app + detail);
+    await visitor.goto(app + '/browse?q=' + encodeURIComponent(editedTitle));
+    const editedListing = visitor.getByRole('link', { name: new RegExp(editedTitle) });
+    await editedListing.waitFor();
+    assert.equal(await editedListing.getAttribute('href'), detail);
+    await editedListing.click();
     await visitor.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Avpubliser' }).click();
@@ -198,6 +211,15 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     assert.deepEqual(browserErrors, []);
   } catch (error) {
     if (browserErrors.length) console.error('Browser errors:', browserErrors);
+    if (artifactDir) {
+      await Promise.all([...pages].map(async ([role, page]) => {
+        try {
+          await page.screenshot({ path: join(artifactDir, role + '.png'), timeout: 3000 });
+        } catch (screenshotError) {
+          console.error('Screenshot failed for', role, screenshotError.message);
+        }
+      }));
+    }
     throw error;
   } finally {
     await browser.close();
