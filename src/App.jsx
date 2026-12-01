@@ -1,7 +1,7 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -23,7 +23,7 @@ import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import { MarketplaceDataProvider } from '@/lib/marketplaceData';
-import { Navigate } from 'react-router-dom';
+import { safeReturnTo } from '@/lib/authReturnTo';
 
 // STÆSJ marketplace root — router & auth gate
 const Unavailable = () => (
@@ -35,6 +35,7 @@ const Unavailable = () => (
 
 const AuthenticatedApp = ({ backend, legacy }) => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { pathname, search } = useLocation();
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -58,6 +59,9 @@ const AuthenticatedApp = ({ backend, legacy }) => {
 
   const auth = backend?.auth;
   const legacyPage = (page) => legacy ? page : <Unavailable />;
+  const login = legacy ? '/login' : '/login?' + new URLSearchParams({
+    returnTo: safeReturnTo(pathname + search),
+  });
   return (
     <Routes>
       <Route path="/login" element={<Login auth={auth} showGoogle={legacy} />} />
@@ -72,7 +76,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
         <Route path="/listing/:id" element={<ListingDetail />} />
         <Route path="/seller/:id" element={legacyPage(<SellerProfile />)} />
 
-        <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+        <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to={login} replace />} />}>
           <Route path="/sell" element={<Sell />} />
           <Route path="/my-listings" element={<MyListings />} />
           <Route path="/profile" element={legacyPage(<Profile />)} />

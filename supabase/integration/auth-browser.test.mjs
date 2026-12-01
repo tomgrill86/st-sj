@@ -97,14 +97,17 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await button('Reset password').click();
     await heading('Welcome back').waitFor();
 
+    const destination = myListings + '?source=auth-test';
+    await page.goto(destination);
+    await heading('Welcome back').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('returnTo'), '/my-listings?source=auth-test');
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await button('Log in').click();
     await page.getByText('Invalid login credentials', { exact: true }).waitFor();
     await page.getByLabel('Password', { exact: true }).fill(newPassword);
     await button('Log in').click();
-    await page.waitForURL(app + '/');
-    await page.goto(myListings);
+    await page.waitForURL(destination);
     await heading('My listings').waitFor();
     await page.reload();
     await heading('My listings').waitFor();
