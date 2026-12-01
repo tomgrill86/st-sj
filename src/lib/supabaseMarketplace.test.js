@@ -36,3 +36,29 @@ test('filters existing listing writes by ID and still allows listing creation', 
     ['POST', null],
   ]);
 });
+
+test('uses the same authenticated session for the image path and upload request', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  const getSession = t.mock.fn(async () => null);
+  getSession.mock.mockImplementationOnce(async () => ({ user: { id }, access_token: 'synthetic-session' }));
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', getSession);
+  const file = new Blob(['synthetic image'], { type: 'image/png' });
+
+  const path = await market.uploadImage(file);
+
+  assert.equal(getSession.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.match(path, new RegExp('^' + id + '/[0-9a-f-]{36}\\.png$'));
+  assert.equal(new URL(url).pathname, '/storage/v1/object/listing-images/' + path);
+  assert.equal(options.headers.Authorization, 'Bearer synthetic-session');
+});
+
+test('does not send an image upload without an authenticated session token', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => ({ user: { id } }));
+  const file = new Blob(['synthetic image'], { type: 'image/png' });
+
+  await assert.rejects(market.uploadImage(file), /Logg inn for å laste opp bilder/);
+  assert.equal(fetch.mock.callCount(), 0);
+});

@@ -14,8 +14,8 @@ function listing(row) {
 }
 
 export function createSupabaseMarketplace(url, anonKey, getSession) {
-  async function request(path, { method = 'GET', json, body, headers = {}, signal } = {}) {
-    const token = (await getSession())?.access_token ?? anonKey;
+  async function request(path, { method = 'GET', json, body, headers = {}, signal, accessToken } = {}) {
+    const token = accessToken ?? (await getSession())?.access_token ?? anonKey;
     const response = await fetch(url + path, {
       method, signal, cache: 'no-store', redirect: 'error',
       headers: {
@@ -84,10 +84,11 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
         throw new Error('Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.');
       }
       const session = await getSession();
-      if (!session?.user.id) throw new Error('Logg inn for å laste opp bilder.');
+      if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å laste opp bilder.');
       const path = session.user.id + '/' + crypto.randomUUID() + '.' + extension;
       await request('/storage/v1/object/' + bucket + '/' + imagePath(path), {
-        method: 'POST', body: file, headers: { 'Content-Type': file.type, 'cache-control': 'no-store' },
+        method: 'POST', body: file, accessToken: session.access_token,
+        headers: { 'Content-Type': file.type, 'cache-control': 'no-store' },
       });
       return path;
     },
