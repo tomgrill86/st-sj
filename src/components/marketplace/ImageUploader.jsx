@@ -17,13 +17,18 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
     onUploading(true);
     setError('');
     const urls = [];
+    const failures = new Set();
     try {
       for (const file of toUpload) {
-        urls.push(await market.uploadImage(file));
+        try {
+          urls.push(await market.uploadImage(file));
+        } catch (e) {
+          failures.add(e?.message || 'Opplastingen feilet.');
+          if (market.legacy) break;
+        }
       }
-    } catch (e) {
-      setError(e?.message || 'Opplastingen feilet.');
     } finally {
+      setError([...failures].join(' '));
       if (urls.length) onChange([...images, ...urls]);
       setUploading(false);
       onUploading(false);
@@ -97,7 +102,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
         onChange={(e) => e.target.files?.length && handleFiles(e.target.files)}
       />
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Upload up to {max} images. The first image is the cover. JPG/PNG/WebP.</p>
     </div>
   );

@@ -105,7 +105,11 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     await owner.getByPlaceholder('Beskriv hva du tilbyr, tilstand, detaljer…').fill('Lokal testannonse med syntetisk bilde.');
     await owner.getByPlaceholder('0,00').fill('125.50');
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
-    await owner.locator('input[type=file]').setInputFiles({ name: 'syntetisk.png', mimeType: 'image/png', buffer: png });
+    await owner.locator('input[type=file]').setInputFiles([
+      { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
+      { name: 'syntetisk.png', mimeType: 'image/png', buffer: png },
+    ]);
+    await owner.getByRole('alert').filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' }).waitFor();
     await owner.waitForFunction(() => document.querySelector('img[alt="Image 1"]')?.naturalWidth > 0);
     assert.equal(imagePaths.size, 1);
     const [imagePath] = imagePaths;
