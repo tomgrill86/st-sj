@@ -37,9 +37,12 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
   }
 
   async function change(id, method, payload) {
-    const [row] = await rest('listings', {
-      select: fields, ...(id ? { id: 'eq.' + id } : {}),
-    }, method, payload);
+    const creating = method === 'POST';
+    if (!creating && (typeof id !== 'string' || !id.trim())) {
+      throw new Error('Mangler annonse-ID.');
+    }
+    const filter = creating ? {} : { id: 'eq.' + id };
+    const [row] = await rest('listings', { select: fields, ...filter }, method, payload);
     if (!row) throw new Error('Annonsen finnes ikke eller du mangler tilgang.');
     return listing(row);
   }
