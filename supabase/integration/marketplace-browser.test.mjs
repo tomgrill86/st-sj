@@ -43,7 +43,7 @@ async function login(page, user) {
   }
 }
 
-test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a private Storage image', {
+test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing with a private Storage image', {
   timeout: 120000,
 }, async () => {
   assert.ok(anonKey && serviceRole, 'Set the disposable local Supabase keys');
@@ -244,6 +244,20 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
     await owner.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), editedTitle);
+
+    await owner.goto(app + '/my-listings');
+    await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+    await owner.getByRole('button', { name: 'Actions' }).click();
+    const confirmation = owner.waitForEvent('dialog').then(async (dialog) => {
+      await dialog.accept();
+      assert.equal(dialog.type(), 'confirm');
+      assert.equal(dialog.message(), 'Slette denne annonsen permanent?');
+    });
+    await Promise.all([confirmation, owner.getByRole('button', { name: 'Slett', exact: true }).click()]);
+    await owner.getByText("You haven't listed anything yet").waitFor();
+    await owner.goto(app + detail);
+    await owner.getByRole('heading', { name: 'Listing not available' }).waitFor();
+
     await owner.getByRole('button', { name: 'Logg ut' }).click();
     await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     assert.deepEqual([...outside], [], 'App sends no Base44 or other service requests');
