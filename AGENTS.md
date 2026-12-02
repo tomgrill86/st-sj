@@ -16,9 +16,14 @@ STÆSJ is a Norwegian marketplace for creating, publishing and managing listings
 - The original workflow covered main pushes and PRs targeting main. See Current validation for migration-branch coverage.
 - Base44 SDK and Vite plugin, client, AuthContext and entity definitions remain in source. No runtime independence has been demonstrated.
 
-## Current validation (2026-12-01)
-- [Node.js CI](.github/workflows/node.js.yml) runs on migration branch pushes with Node 22. [Run 46549648146](https://github.com/tomgrill86/st-sj/actions/runs/46549648146) passed on `37867bdbe187f236dc049673f681f0c2b8ac8a47`.
-- [Supabase validation](.github/workflows/supabase-tests.yml) runs on migration branch pushes that change relevant files. [Run 46323648722](https://github.com/tomgrill86/st-sj/actions/runs/46323648722) passed on `ff9da0ff6799b6d10b6a39074865dc28f80a7ec4` with the local database, REST and Chromium checks.
+## Current validation (2026-12-02)
+
+The reference snapshot for [issue #2](https://github.com/tomgrill86/st-sj/issues/2) is `1d50e1973d9dbd829aa2d96c703cc2ed383b434f` on `migration/remove-base44`.
+
+- [Node.js CI run 46813637300](https://github.com/tomgrill86/st-sj/actions/runs/46813637300) passed type checking, lint, build, 57 tests and `npm audit --audit-level=low` on Node 22.
+- [Supabase validation run 46813637261](https://github.com/tomgrill86/st-sj/actions/runs/46813637261) passed database, REST and Chromium tests against a local Supabase instance using synthetic accounts and listings.
+- The Auth browser test covers email confirmation, password recovery and access to My listings. The marketplace tests cover category selection, listing creation, editing, publishing, unpublishing, deletion and private image storage. They verify anonymous and cross-account access restrictions. The marketplace browser test also checks that the exercised flow sends no requests to Base44.
+- Work remains on MFA, favorites, reviews, messaging and removal of the legacy SDK. Any production rollout or data migration requires owner approval.
 - See [README.md](README.md) for Node checks and [supabase/README.md](supabase/README.md) for local integration testing.
 
 ## Ordered migration plan
