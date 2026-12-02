@@ -35,7 +35,7 @@ export default function Browse() {
 
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
 
-  const { data: listings = [], isLoading } = useQuery({
+  const { data: listings = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['browse-listings'],
     queryFn: () => market.published(120),
   });
@@ -147,6 +147,11 @@ export default function Browse() {
           {isLoading ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />)}
+            </div>
+          ) : isLoadingError ? (
+            <div className="space-y-3">
+              <p role="alert" className="text-destructive">Kunne ikke hente annonsene.</p>
+              <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
             </div>
           ) : filtered.length ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

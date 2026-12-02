@@ -118,6 +118,10 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     const { promise: allowDraftSave, resolve: releaseDraftSave } = Promise.withResolvers();
     const listingRequests = (url) => url.origin === api && url.pathname === '/rest/v1/listings';
+    const temporarilyUnavailable = (route) => route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
+    });
     await owner.route(listingRequests, async (route) => {
       if (route.request().method() === 'POST') await allowDraftSave;
       await route.continue();
@@ -136,10 +140,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     assert.ok(detail?.startsWith('/listing/'));
     const id = detail.slice('/listing/'.length);
 
-    await owner.route(listingRequests, (route) => route.fulfill({
-      status: 503,
-      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
-    }));
+    await owner.route(listingRequests, temporarilyUnavailable);
     await owner.reload();
     await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsene dine.' }).waitFor();
     assert.equal(await owner.getByText("You haven't listed anything yet").count(), 0);
@@ -162,8 +163,14 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
     await owner.getByText('Aktiv', { exact: true }).waitFor();
-    await visitor.goto(app + '/browse');
+    await visitor.route(listingRequests, temporarilyUnavailable);
+    await visitor.goto(app + '/browse?q=' + encodeURIComponent(title));
+    await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsene.' }).waitFor();
+    assert.equal(await visitor.getByText('No listings match your search').count(), 0);
+    await visitor.unroute(listingRequests);
+    await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(new URL(visitor.url()).searchParams.get('q'), title);
     await visitor.getByRole('link', { name: new RegExp(title) }).click();
     await visitor.getByRole('link', { name: category.name }).waitFor();
     await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
@@ -209,10 +216,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('heading', { name: title, exact: true }).waitFor();
     await owner.getByRole('link', { name: 'Edit listing' }).click();
     await owner.waitForURL(app + '/sell?edit=' + id);
-    await owner.route(listingRequests, (route) => route.fulfill({
-      status: 503,
-      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
-    }));
+    await owner.route(listingRequests, temporarilyUnavailable);
     await owner.reload();
     await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsen for redigering.' }).waitFor();
     assert.equal(await owner.getByRole('heading', { name: 'Du har ikke tilgang til å redigere annonsen' }).count(), 0);
