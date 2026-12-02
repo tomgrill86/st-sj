@@ -39,7 +39,7 @@ export default function Sell() {
 
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
 
-  const { data: existing, isPending } = useQuery({
+  const { data: existing, isPending, isError, refetch } = useQuery({
     queryKey: ['listing', editId, user?.id],
     queryFn: () => market.listing(editId),
     enabled: !!editId,
@@ -136,6 +136,14 @@ export default function Sell() {
   };
 
   if (editId && isPending) return <p className="p-8">Laster annonse…</p>;
+  if (editId && isError && existing === undefined) {
+    return (
+      <div className="space-y-3 p-8">
+        <p role="alert" className="text-destructive">Kunne ikke hente annonsen for redigering.</p>
+        <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
+      </div>
+    );
+  }
   if (!canEdit) return <h1 className="p-8 text-2xl">Du har ikke tilgang til å redigere annonsen</h1>;
 
   return (

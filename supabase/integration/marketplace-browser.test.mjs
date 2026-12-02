@@ -208,6 +208,16 @@ test('ordinary STÆSJ app publishes, edits and unpublishes a listing with a priv
     await owner.goto(app + detail);
     await owner.getByRole('heading', { name: title, exact: true }).waitFor();
     await owner.getByRole('link', { name: 'Edit listing' }).click();
+    await owner.waitForURL(app + '/sell?edit=' + id);
+    await owner.route(listingRequests, (route) => route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
+    }));
+    await owner.reload();
+    await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsen for redigering.' }).waitFor();
+    assert.equal(await owner.getByRole('heading', { name: 'Du har ikke tilgang til å redigere annonsen' }).count(), 0);
+    await owner.unroute(listingRequests);
+    await owner.getByRole('button', { name: 'Prøv igjen' }).click();
     const field = owner.getByPlaceholder('Hva selger du?');
     await owner.waitForFunction((title) => Array.from(document.querySelectorAll('input'))
       .some((input) => input.placeholder === 'Hva selger du?' && input.value === title), title);
