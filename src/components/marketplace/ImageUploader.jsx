@@ -43,11 +43,8 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
     onChange(next);
   };
 
-  const moveUp = (idx) => {
-    if (idx === 0) return;
-    const next = [...images];
-    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
-    onChange(next);
+  const makeCover = (idx) => {
+    onChange([images[idx], ...images.slice(0, idx), ...images.slice(idx + 1)]);
   };
 
   return (
@@ -72,7 +69,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
               <button
                 type="button"
                 disabled={disabled || uploading}
-                onClick={() => moveUp(idx)}
+                onClick={() => makeCover(idx)}
                 className="absolute bottom-1.5 right-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium opacity-0 transition group-hover:opacity-100"
               >
                 Make cover

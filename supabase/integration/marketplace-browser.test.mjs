@@ -107,12 +107,16 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
     await owner.locator('input[type=file]').setInputFiles([
       { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
-      { name: 'syntetisk.png', mimeType: 'image/png', buffer: png },
+      { name: 'syntetisk-1.png', mimeType: 'image/png', buffer: png },
+      { name: 'syntetisk-2.png', mimeType: 'image/png', buffer: png },
+      { name: 'syntetisk-3.png', mimeType: 'image/png', buffer: png },
     ]);
     await owner.getByRole('alert').filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' }).waitFor();
-    await owner.waitForFunction(() => document.querySelector('img[alt="Image 1"]')?.naturalWidth > 0);
-    assert.equal(imagePaths.size, 1);
-    const [imagePath] = imagePaths;
+    await owner.waitForFunction(() => document.querySelector('img[alt="Image 3"]')?.naturalWidth > 0);
+    assert.equal(imagePaths.size, 3);
+    const [imagePath, secondImagePath, coverImagePath] = imagePaths;
+    const expectedImages = [coverImagePath, imagePath, secondImagePath];
+    await owner.getByRole('button', { name: 'Make cover', exact: true }).last().click();
     const download = api + '/storage/v1/object/authenticated/listing-images/' + imagePath;
     const readImage = () => fetch(download, { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } });
 
@@ -127,9 +131,12 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       await route.continue();
     });
     try {
+      const draftRequest = owner.waitForRequest((request) =>
+        listingRequests(new URL(request.url())) && request.method() === 'POST');
       await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+      assert.deepEqual((await draftRequest).postDataJSON().image_paths, expectedImages);
       assert.ok(await owner.getByRole('button', { name: 'Add image' }).isDisabled());
-      assert.ok(await owner.getByRole('button', { name: 'Remove image' }).isDisabled());
+      assert.ok(await owner.getByRole('button', { name: 'Remove image' }).first().isDisabled());
       assert.ok(await owner.locator('input[type=file]').isDisabled());
     } finally {
       releaseDraftSave();
@@ -176,7 +183,12 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsedetaljene.' }).waitFor();
     assert.equal(await visitor.getByRole('heading', { name: 'Listing not available' }).count(), 0);
     await visitor.unroute(listingRequests);
+    const pendingListingResponse = visitor.waitForResponse((response) =>
+      listingRequests(new URL(response.url())) && response.request().method() === 'GET' && response.ok());
     await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
+    const listingResponse = await pendingListingResponse;
+    const [publishedListing] = await listingResponse.json();
+    assert.deepEqual(publishedListing.image_paths, expectedImages);
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(new URL(visitor.url()).pathname, detail);
     await visitor.getByRole('link', { name: category.name }).waitFor();
