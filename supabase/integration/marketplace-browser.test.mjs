@@ -116,7 +116,12 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     assert.equal(imagePaths.size, 3);
     const [imagePath, secondImagePath, coverImagePath] = imagePaths;
     const expectedImages = [coverImagePath, imagePath, secondImagePath];
-    await owner.getByRole('button', { name: 'Make cover', exact: true }).last().click();
+    const desktopViewport = owner.viewportSize();
+    await owner.setViewportSize({ width: 390, height: 844 });
+    const makeCover = owner.getByRole('button', { name: 'Make cover', exact: true }).last();
+    assert.equal(await makeCover.evaluate((button) => getComputedStyle(button).opacity), '1');
+    await makeCover.click();
+    await owner.setViewportSize(desktopViewport);
     const download = api + '/storage/v1/object/authenticated/listing-images/' + imagePath;
     const readImage = () => fetch(download, { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } });
 

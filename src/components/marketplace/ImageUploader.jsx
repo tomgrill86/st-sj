@@ -51,7 +51,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {images.map((url, idx) => (
-          <div key={idx} className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
+          <div key={idx} className="relative aspect-square overflow-hidden rounded-xl border border-border bg-muted">
             <ListingImage src={url} alt={`Image ${idx + 1}`} fittingType="fill" className="h-full w-full object-cover" />
             <button
               type="button"
@@ -70,7 +70,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
                 type="button"
                 disabled={disabled || uploading}
                 onClick={() => makeCover(idx)}
-                className="absolute bottom-1.5 right-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium opacity-0 transition group-hover:opacity-100"
+                className="absolute bottom-1.5 right-1.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[10px] font-medium"
               >
                 Make cover
               </button>
