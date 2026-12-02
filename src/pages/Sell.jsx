@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Trash2, Save, Send } from 'lucide-react';
-import { invalidateListings, useMarketplace } from '@/lib/marketplaceData';
+import { invalidateListings, listingPublicationError, useMarketplace } from '@/lib/marketplaceData';
 import { useAuth } from '@/lib/AuthContext';
 import ImageUploader from '@/components/marketplace/ImageUploader';
 import ListingAssistant from '@/components/marketplace/ListingAssistant';
@@ -94,9 +94,7 @@ export default function Sell() {
   const validate = (forPublish) => {
     if (!form.title.trim() || form.title.trim().length < 3) return 'Tittelen må være minst 3 tegn.';
     if (form.price === '' || !Number.isSafeInteger(Math.round(Number(form.price) * 100)) || Number(form.price) < 0) return 'Vennligst fyll inn gyldig pris.';
-    if (forPublish && !form.description.trim()) return 'Legg til en beskrivelse før du publiserer.';
-    if (forPublish && (!form.images || form.images.length === 0)) return 'Legg til minst ett bilde før du publiserer.';
-    return '';
+    return forPublish ? listingPublicationError(form) : '';
   };
 
   const canEdit = !editId || (existing && (market.legacy ? existing.created_by_id : existing.seller_id) === user?.id);

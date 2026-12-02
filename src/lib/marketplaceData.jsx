@@ -14,3 +14,9 @@ export function invalidateListings(queryClient) {
   return Promise.all(['listing', 'my-listings', 'browse-listings', 'recent-listings'].map((key) =>
     queryClient.invalidateQueries({ queryKey: [key] })));
 }
+
+export function listingPublicationError({ description, images }) {
+  if (!description?.trim()) return 'Legg til en beskrivelse før du publiserer.';
+  if (!images?.length) return 'Legg til minst ett bilde før du publiserer.';
+  return '';
+}

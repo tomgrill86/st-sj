@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Plus, Package, MoreHorizontal, Eye, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { invalidateListings, useMarketplace } from '@/lib/marketplaceData';
+import { invalidateListings, listingPublicationError, useMarketplace } from '@/lib/marketplaceData';
 import { useAuth } from '@/lib/AuthContext';
 import ListingCard from '@/components/marketplace/ListingCard';
 import EmptyState from '@/components/marketplace/EmptyState';
@@ -38,6 +38,15 @@ export default function MyListings() {
 
   const updateStatus = (id, status) => mutate(() => market.setStatus(id, status));
 
+  const publish = (listing) => {
+    const failure = market.legacy ? '' : listingPublicationError(listing);
+    if (failure) {
+      setError(failure);
+      return;
+    }
+    return updateStatus(listing.id, 'published');
+  };
+
   const remove = (id) => {
     if (confirm('Slette denne annonsen permanent?')) return mutate(() => market.remove(id));
   };
@@ -68,7 +77,7 @@ export default function MyListings() {
                       <Link to={`/listing/${listing.id}`} className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted"><Eye className="h-3.5 w-3.5" />View</Link>
                       <Link to={`/sell?edit=${listing.id}`} className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted"><Pencil className="h-3.5 w-3.5" />Edit</Link>
                       {listing.status === 'draft' && (
-                        <button disabled={pending} onClick={() => updateStatus(listing.id, 'published')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Publiser</button>
+                        <button disabled={pending} onClick={() => publish(listing)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Publiser</button>
                       )}
                       {listing.status === 'published' && (
                         <button disabled={pending} onClick={() => updateStatus(listing.id, 'closed')} className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted">Avpubliser</button>

@@ -102,7 +102,6 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const editedTitle = title + ' redigert';
     await owner.goto(app + '/sell');
     await owner.getByPlaceholder('Hva selger du?').fill(title);
-    await owner.getByPlaceholder('Beskriv hva du tilbyr, tilstand, detaljer…').fill('Lokal testannonse med syntetisk bilde.');
     await owner.getByPlaceholder('0,00').fill('125.50');
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
     await owner.locator('input[type=file]').setInputFiles([
@@ -171,6 +170,16 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await other.getByRole('heading', { name: 'Listing not available' }).waitFor();
     await other.goto(app + '/browse?q=' + encodeURIComponent(title));
     await other.getByText('No listings match your search').waitFor();
+
+    await owner.getByRole('button', { name: 'Actions' }).click();
+    await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
+    await owner.getByRole('alert').filter({ hasText: 'Legg til en beskrivelse før du publiserer.' }).waitFor();
+    await owner.getByRole('heading', { name: 'Drafts (1)', exact: true }).waitFor();
+    await owner.getByRole('link', { name: 'Edit', exact: true }).click();
+    await owner.waitForFunction((title) => document.querySelector('input[placeholder="Hva selger du?"]')?.value === title, title);
+    await owner.getByPlaceholder('Beskriv hva du tilbyr, tilstand, detaljer…').fill('Lokal testannonse med syntetiske bilder.');
+    await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+    await owner.getByRole('heading', { name: title, exact: true }).waitFor();
 
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
