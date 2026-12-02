@@ -20,7 +20,7 @@ export default function ListingDetail() {
   const market = useMarketplace();
   const qc = useQueryClient();
 
-  const { data: listing, isLoading } = useQuery({
+  const { data: listing, isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['listing', id, user?.id],
     queryFn: () => market.listing(id),
     retry: false,
@@ -89,6 +89,15 @@ export default function ListingDetail() {
 
   if (isLoading) {
     return <div className="mx-auto max-w-7xl px-4 py-10"><div className="h-96 animate-pulse rounded-2xl bg-muted" /></div>;
+  }
+
+  if (!market.legacy && isLoadingError) {
+    return (
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-20 text-center">
+        <p role="alert" className="text-destructive">Kunne ikke hente annonsedetaljene.</p>
+        <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
+      </div>
+    );
   }
 
   if (!listing || !viewable) {

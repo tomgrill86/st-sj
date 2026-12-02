@@ -171,7 +171,14 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(new URL(visitor.url()).searchParams.get('q'), title);
+    await visitor.route(listingRequests, temporarilyUnavailable);
     await visitor.getByRole('link', { name: new RegExp(title) }).click();
+    await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsedetaljene.' }).waitFor();
+    assert.equal(await visitor.getByRole('heading', { name: 'Listing not available' }).count(), 0);
+    await visitor.unroute(listingRequests);
+    await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(new URL(visitor.url()).pathname, detail);
     await visitor.getByRole('link', { name: category.name }).waitFor();
     await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), title);
