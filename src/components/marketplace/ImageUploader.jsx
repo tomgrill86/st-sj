@@ -21,7 +21,10 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
     const failures = new Set();
     try {
       for (const file of toUpload) {
-        if (urls.length === remaining) break;
+        if (urls.length === remaining) {
+          failures.add(`Du kan ha maks ${max} bilder per annonse. Resten av filene ble ikke lastet opp.`);
+          break;
+        }
         try {
           urls.push(await market.uploadImage(file));
         } catch (e) {

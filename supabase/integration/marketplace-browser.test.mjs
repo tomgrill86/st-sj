@@ -108,7 +108,10 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
       ...Array.from({ length: 9 }, (_, index) => ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png })),
     ]);
-    await owner.getByRole('alert').filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' }).waitFor();
+    await owner.getByRole('alert')
+      .filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' })
+      .filter({ hasText: 'Du kan ha maks 8 bilder per annonse. Resten av filene ble ikke lastet opp.' })
+      .waitFor();
     const uploadedImages = owner.getByRole('button', { name: 'Remove image', exact: true });
     assert.equal(await uploadedImages.count(), 8);
     assert.equal(imagePaths.size, 8);
