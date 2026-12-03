@@ -37,7 +37,9 @@ Mine annonser, og at annonsen deretter er borte fra listen og detaljsiden.
 Med samme ordinære Vite-server og Chromium kan du kjøre
 `node --test supabase/integration/auth-browser.test.mjs`. Den bruker lokal
 Mailpit til å bekrefte e-post og gjenopprette passord, og sjekker tilgangen
-til Mine annonser før og etter innlogging.
+til Mine annonser før og etter innlogging. Testen feiler hvis nettleseren
+forsøker å bruke Base44 eller andre uventede tjenester. Eksterne fontkall
+blokkeres uten å telle som testfeil.
 
 Annonsenes bilder ligger i en privat bucket. Ny nedlasting sjekker alltid om
 bildet tilhører brukeren eller en publisert annonse. Bilder som er lastet opp

@@ -44,12 +44,15 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
   const password = 'Old-' + randomUUID();
   const newPassword = 'New-' + randomUUID();
   const browser = await chromium.launch();
+  const unexpectedOrigins = new Set();
 
   try {
     const context = await browser.newContext();
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if ((url.origin === app && !url.pathname.startsWith('/api/')) || url.origin === auth) return route.continue();
+      // The app stylesheet requests fonts that are unnecessary for this test.
+      if (url.origin !== 'https://fonts.googleapis.com') unexpectedOrigins.add(url.origin);
       return route.abort();
     });
     const page = await context.newPage();
@@ -130,6 +133,7 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await heading('My listings').waitFor();
     await page.reload();
     await heading('My listings').waitFor();
+    assert.deepEqual([...unexpectedOrigins], [], 'Auth flow must not call Base44 or other unexpected services');
   } finally {
     await browser.close();
   }
