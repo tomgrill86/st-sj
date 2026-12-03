@@ -59,11 +59,9 @@ export default function ResetPassword({ auth = base44.auth, recoveryReady = null
       title="New password"
       subtitle="Enter your new password below"
     >
-      {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
-          {error}
-        </div>
-      )}
+      <div role="alert" className={error ? 'mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm' : 'sr-only'}>
+        {error}
+      </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="password">New Password</Label>

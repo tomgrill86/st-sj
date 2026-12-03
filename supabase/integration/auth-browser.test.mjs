@@ -93,7 +93,12 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await secondTab.close();
 
     await page.getByLabel('New Password', { exact: true }).fill(newPassword);
-    await page.getByLabel('Confirm Password', { exact: true }).fill(newPassword);
+    const confirmation = page.getByLabel('Confirm Password', { exact: true });
+    await confirmation.fill(password);
+    await button('Reset password').click();
+    await page.getByRole('alert').filter({ hasText: 'Passwords do not match' }).waitFor();
+    await heading('New password').waitFor();
+    await confirmation.fill(newPassword);
     await button('Reset password').click();
     await heading('Welcome back').waitFor();
 
