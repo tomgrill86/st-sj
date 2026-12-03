@@ -121,8 +121,10 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     assert.equal(await makeCover.evaluate((button) => getComputedStyle(button).opacity), '1');
     await makeCover.click();
     await owner.setViewportSize(desktopViewport);
-    const download = api + '/storage/v1/object/authenticated/listing-images/' + imagePath;
-    const readImage = () => fetch(download, { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } });
+    const readImage = (path = imagePath) => fetch(
+      api + '/storage/v1/object/authenticated/listing-images/' + path,
+      { headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey } },
+    );
 
     const { promise: allowDraftSave, resolve: releaseDraftSave } = Promise.withResolvers();
     const listingRequests = (url) => url.origin === api && url.pathname === '/rest/v1/listings';
@@ -208,6 +210,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('link', { name: category.name }).waitFor();
     await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), title);
+    assert.ok((await readImage(secondImagePath)).ok, 'Attached image is publicly readable before editing');
     const signed = await fetch(api + '/storage/v1/object/sign/listing-images/' + imagePath, {
       method: 'POST', headers: {
         apikey: anonKey, Authorization: 'Bearer ' + anonKey, 'Content-Type': 'application/json',
@@ -258,6 +261,9 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const field = owner.getByPlaceholder('Hva selger du?');
     await owner.waitForFunction((title) => Array.from(document.querySelectorAll('input'))
       .some((input) => input.placeholder === 'Hva selger du?' && input.value === title), title);
+    const removeImage = owner.getByRole('button', { name: 'Remove image', exact: true });
+    assert.equal(await removeImage.count(), 3);
+    await removeImage.last().click();
     await field.fill(editedTitle);
     await owner.getByRole('button', { name: 'Publiser endringer' }).click();
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
@@ -268,6 +274,8 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     assert.equal(await editedListing.getAttribute('href'), detail);
     await editedListing.click();
     await visitor.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+    assert.ok([400, 401, 403, 404].includes((await readImage(secondImagePath)).status), 'Removed image is no longer publicly readable');
+    assert.ok((await readImage(coverImagePath)).ok, 'Cover remains publicly readable after editing');
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Avpubliser' }).click();
     await owner.getByRole('link', { name: new RegExp('^Lukket.*' + editedTitle) }).waitFor();

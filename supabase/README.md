@@ -42,3 +42,5 @@ til Mine annonser før og etter innlogging.
 Annonsenes bilder ligger i en privat bucket. Ny nedlasting sjekker alltid om
 bildet tilhører brukeren eller en publisert annonse. Bilder som er lastet opp
 uten å bli knyttet til en annonse, blir værende private.
+Nettlesertesten bekrefter at et bilde som fjernes fra en publisert annonse,
+mister offentlig tilgang, mens annonsens forsidebilde fortsatt kan lastes ned.
