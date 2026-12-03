@@ -26,7 +26,9 @@ export default function Login({ auth = base44.auth, showGoogle = true } = {}) {
       await auth.loginViaEmailPassword(email, password);
       window.location.href = returnTo;
     } catch (err) {
-      setError(err.message || "Invalid email or password");
+      setError(err.code === 'email_not_confirmed'
+        ? 'Bekreft e-postadressen via lenken i innboksen før du logger inn.'
+        : err.message || 'Invalid email or password');
     } finally {
       setLoading(false);
     }
@@ -75,11 +77,9 @@ export default function Login({ auth = base44.auth, showGoogle = true } = {}) {
         </>
       )}
 
-      {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
-          {error}
-        </div>
-      )}
+      <div role="alert" className={error ? 'mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm' : 'sr-only'}>
+        {error}
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">

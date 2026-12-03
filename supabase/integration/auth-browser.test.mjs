@@ -74,6 +74,15 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await page.getByLabel('Confirm Password', { exact: true }).fill(password);
     await button('Create account').click();
     await heading('Verify your email').waitFor();
+
+    await page.goto(myListings);
+    await heading('Welcome back').waitFor();
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await button('Log in').click();
+    await page.getByRole('alert').filter({ hasText: 'Bekreft e-postadressen via lenken i innboksen før du logger inn.' }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/login');
+
     await openMailLink(page, email, 'signup');
     await page.waitForURL(app + '/');
     assert.equal(new URL(page.url()).search, '');
