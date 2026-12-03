@@ -2,9 +2,11 @@ import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { MailWarning } from 'lucide-react';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import AuthLayout from '@/components/AuthLayout';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Layout from '@/components/marketplace/Layout';
@@ -33,6 +35,18 @@ const Unavailable = () => (
   </section>
 );
 
+const EmailConfirmationUnavailable = () => (
+  <AuthLayout icon={MailWarning} title="Kunne ikke bekrefte e-postadressen">
+    <p className="text-sm text-foreground">
+      Åpne den nyeste bekreftelseslenken i samme nettleser som du registrerte deg i.
+    </p>
+    <div className="mt-4 flex flex-wrap gap-4 text-sm text-primary">
+      <Link to="/register" className="underline">Til registrering</Link>
+      <Link to="/login" className="underline">Til innlogging</Link>
+    </div>
+  </AuthLayout>
+);
+
 const AuthenticatedApp = ({ backend, legacy }) => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const { pathname, search } = useLocation();
@@ -59,6 +73,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
 
   const auth = backend?.auth;
   const legacyPage = (page) => legacy ? page : <Unavailable />;
+  const confirmationPage = legacy ? <Unavailable /> : <EmailConfirmationUnavailable />;
   const login = legacy ? '/login' : '/login?' + new URLSearchParams({
     returnTo: safeReturnTo(pathname + search),
   });
@@ -69,7 +84,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
       <Route path="/forgot-password" element={<ForgotPassword auth={auth} />} />
       <Route path="/reset-password" element={<ResetPassword auth={auth} recoveryReady={backend?.recoveryReady ?? null} />} />
 
-      <Route path="/auth/confirm" element={backend?.confirmed ? <Navigate to="/" replace /> : <Unavailable />} />
+      <Route path="/auth/confirm" element={backend?.confirmed ? <Navigate to="/" replace /> : confirmationPage} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/browse" element={<Browse />} />

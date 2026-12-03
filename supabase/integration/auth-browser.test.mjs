@@ -63,7 +63,12 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await heading('Invalid reset link').waitFor();
     assert.equal(new URL(page.url()).search, '');
 
-    await page.goto(app + '/register');
+    await page.goto(app + '/auth/confirm?error=access_denied');
+    await heading('Kunne ikke bekrefte e-postadressen').waitFor();
+    assert.equal(new URL(page.url()).search, '');
+    assert.equal(await page.getByRole('link', { name: 'Til innlogging' }).getAttribute('href'), '/login');
+    await page.getByRole('link', { name: 'Til registrering' }).click();
+    await page.waitForURL(app + '/register');
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByLabel('Confirm Password', { exact: true }).fill(password);
