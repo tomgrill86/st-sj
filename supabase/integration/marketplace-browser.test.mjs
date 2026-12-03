@@ -106,13 +106,14 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
     await owner.locator('input[type=file]').setInputFiles([
       { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
-      { name: 'syntetisk-1.png', mimeType: 'image/png', buffer: png },
-      { name: 'syntetisk-2.png', mimeType: 'image/png', buffer: png },
-      { name: 'syntetisk-3.png', mimeType: 'image/png', buffer: png },
+      ...Array.from({ length: 9 }, (_, index) => ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png })),
     ]);
     await owner.getByRole('alert').filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' }).waitFor();
+    const uploadedImages = owner.getByRole('button', { name: 'Remove image', exact: true });
+    assert.equal(await uploadedImages.count(), 8);
+    assert.equal(imagePaths.size, 8);
+    for (let index = 7; index >= 3; index--) await uploadedImages.nth(index).click();
     await owner.waitForFunction(() => document.querySelector('img[alt="Image 3"]')?.naturalWidth > 0);
-    assert.equal(imagePaths.size, 3);
     const [imagePath, secondImagePath, coverImagePath] = imagePaths;
     const expectedImages = [coverImagePath, imagePath, secondImagePath];
     const desktopViewport = owner.viewportSize();

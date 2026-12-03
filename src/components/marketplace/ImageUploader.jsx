@@ -12,8 +12,8 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
   const handleFiles = async (files) => {
     if (disabled || uploading) return;
     const remaining = max - images.length;
-    const toUpload = Array.from(files).slice(0, remaining);
-    if (!toUpload.length) return;
+    const toUpload = Array.from(files);
+    if (remaining <= 0 || !toUpload.length) return;
     setUploading(true);
     onUploading(true);
     setError('');
@@ -21,6 +21,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
     const failures = new Set();
     try {
       for (const file of toUpload) {
+        if (urls.length === remaining) break;
         try {
           urls.push(await market.uploadImage(file));
         } catch (e) {
