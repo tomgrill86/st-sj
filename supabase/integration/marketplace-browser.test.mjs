@@ -176,6 +176,8 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('button', { name: 'Prøv igjen' }).click();
     await owner.getByRole('heading', { name: title, exact: true }).waitFor();
 
+    await visitor.goto(app + '/listing/ugyldig-id');
+    await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
     await visitor.goto(app + detail);
     await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
     assert.ok([400, 401, 403, 404].includes((await readImage()).status), 'Draft image denied to anonymous');

@@ -1,4 +1,5 @@
 const bucket = 'listing-images';
+const listingIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const types = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const fields = 'id,seller_id,title,description,listing_type,price_minor,currency,category_id,condition,location,tags,status,created_at,image_paths,categories(name,slug)';
 
@@ -65,6 +66,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       })).map(listing);
     },
     async listing(id) {
+      if (typeof id !== 'string' || !listingIdPattern.test(id)) return null;
       const [row] = await rest('listings', { select: fields, id: 'eq.' + id });
       return row ? listing(row) : null;
     },

@@ -5,6 +5,20 @@ import { createSupabaseMarketplace } from './supabaseMarketplace.js';
 const id = 'e570f5a8-3927-404f-9b28-68671150bace';
 const createMarket = () => createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => null);
 
+test('treats malformed listing IDs as unavailable before querying Supabase', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
+  const market = createMarket();
+
+  for (const invalidId of [undefined, '', 'ugyldig-id', id.slice(1)]) {
+    assert.equal(await market.listing(invalidId), null);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+
+  assert.equal((await market.listing(id)).id, id);
+  const [url] = fetch.mock.calls[0].arguments;
+  assert.equal(new URL(url).searchParams.get('id'), 'eq.' + id);
+});
+
 test('rejects status changes and deletions without a listing ID before sending a request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
   const market = createMarket();
