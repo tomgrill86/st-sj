@@ -100,10 +100,21 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     const title = 'Syntetisk STÆSJ ' + randomUUID();
     const editedTitle = title + ' redigert';
+    const categoryRequests = (url) => url.origin === api && url.pathname === '/rest/v1/categories';
+    await owner.route(categoryRequests, (route) => route.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
+    }));
     await owner.goto(app + '/sell');
-    await owner.getByPlaceholder('Hva selger du?').fill(title);
+    const titleInput = owner.getByPlaceholder('Hva selger du?');
+    await titleInput.fill(title);
     await owner.getByPlaceholder('0,00').fill('125.50');
+    await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente kategoriene.' }).waitFor();
+    assert.ok(await owner.getByLabel('Kategori', { exact: true }).isDisabled());
+    await owner.unroute(categoryRequests);
+    await owner.getByRole('button', { name: 'Prøv kategorier igjen' }).click();
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
+    assert.equal(await titleInput.inputValue(), title);
     await owner.locator('input[type=file]').setInputFiles([
       { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
       ...Array.from({ length: 9 }, (_, index) => ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png })),

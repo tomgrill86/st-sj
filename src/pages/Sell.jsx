@@ -37,7 +37,9 @@ export default function Sell() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
+  const { data: categories = [], isLoading: categoriesLoading, isLoadingError: categoriesUnavailable, refetch: reloadCategories } = useQuery({
+    queryKey: ['categories'], queryFn: () => market.categories(),
+  });
 
   const { data: existing, isPending, isError, refetch } = useQuery({
     queryKey: ['listing', editId, user?.id],
@@ -183,10 +185,16 @@ export default function Sell() {
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border/60 bg-card p-5 sm:grid-cols-2">
             <div>
               <label htmlFor="listing-category" className="mb-1.5 block text-sm font-medium">Kategori</label>
-              <select id="listing-category" value={form.category_id} onChange={(e) => onCategoryChange(e.target.value)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring">
+              <select id="listing-category" disabled={categoriesLoading || categoriesUnavailable} value={form.category_id} onChange={(e) => onCategoryChange(e.target.value)} className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring">
                 <option value="">Velg kategori</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              {categoriesUnavailable && (
+                <div className="mt-2 space-y-2">
+                  <p role="alert" className="text-sm text-destructive">Kunne ikke hente kategoriene.</p>
+                  <Button variant="outline" size="sm" onClick={() => reloadCategories()}>Prøv kategorier igjen</Button>
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium">Tilstand</label>
