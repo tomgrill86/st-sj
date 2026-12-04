@@ -235,6 +235,13 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     });
     assert.ok([400, 401, 403, 404].includes(signed.status), 'Visitor cannot mint a signed URL');
 
+    await visitor.route(categoryRequests, temporarilyUnavailable);
+    await visitor.goto(app + '/browse?category=' + encodeURIComponent(category.slug + '-other'));
+    await visitor.getByText('No listings match your search').waitFor();
+    await visitor.goto(app + '/browse?category=' + encodeURIComponent(category.slug));
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    await visitor.unroute(categoryRequests);
+
     await other.goto(app + detail);
     await other.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(await other.getByRole('link', { name: 'Edit listing' }).count(), 0);

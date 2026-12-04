@@ -56,7 +56,9 @@ export default function Browse() {
           .some((f) => String(f).toLowerCase().includes(q))
       );
     }
-    if (categoryObj) {
+    if (!market.legacy && filters.category) {
+      result = result.filter((listing) => listing.category_slug === filters.category);
+    } else if (categoryObj) {
       result = result.filter((l) => l.category === categoryObj.name || l.category_id === categoryObj.id);
     }
     if (filters.condition) result = result.filter((l) => l.condition === filters.condition);
@@ -70,7 +72,7 @@ export default function Browse() {
       default: result.sort((a, b) => new Date(b.created_date).getTime() - new Date(a.created_date).getTime());
     }
     return result;
-  }, [listings, filters, categoryObj]);
+  }, [listings, filters, categoryObj, market.legacy]);
 
   const update = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const clearAll = () => setFilters({ q: '', category: '', condition: '', currency: '', minPrice: '', maxPrice: '', sort: 'newest' });
