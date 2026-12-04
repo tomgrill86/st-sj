@@ -294,6 +294,18 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), editedTitle);
 
+    // Switch accounts without clearing browser storage or opening a new context.
+    await owner.getByRole('button', { name: 'Logg ut' }).click();
+    await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
+    await login(owner, b);
+    await owner.goto(app + '/my-listings');
+    await owner.getByText("You haven't listed anything yet").waitFor();
+    await owner.goto(app + detail);
+    await owner.getByRole('heading', { name: 'Listing not available' }).waitFor();
+
+    await owner.getByRole('button', { name: 'Logg ut' }).click();
+    await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
+    await login(owner, a);
     await owner.goto(app + '/my-listings');
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
     await owner.getByRole('button', { name: 'Actions' }).click();

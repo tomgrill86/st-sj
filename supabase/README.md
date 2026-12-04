@@ -34,6 +34,8 @@ den ordinære Vite-serveren og de samme lokale testnøklene som for REST-testen.
 Denne testen krever Chromium fra `npx playwright install chromium`.
 Den dekker også at eieren kan bekrefte sletting av den syntetiske annonsen i
 Mine annonser, og at annonsen deretter er borte fra listen og detaljsiden.
+Ved kontobytte i samme nettleser skal den avpubliserte annonsen bare vises
+for eieren.
 Med samme ordinære Vite-server og Chromium kan du kjøre
 `node --test supabase/integration/auth-browser.test.mjs`. Den bruker lokal
 Mailpit til å bekrefte e-post og gjenopprette passord, og sjekker tilgangen
