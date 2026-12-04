@@ -91,8 +91,16 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     assert.equal(new URL(page.url()).search, '');
     await page.goto(myListings);
     await heading('My listings').waitFor();
+    const logoutRequest = (url) => url.origin === auth && url.pathname === '/auth/v1/logout';
+    let failedLogoutRequests = 0;
+    await page.route(logoutRequest, (route) => {
+      failedLogoutRequests++;
+      return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' } });
+    });
     await button('Logg ut').click();
     await page.waitForURL(app + '/');
+    assert.ok(failedLogoutRequests > 0, 'The local logout survived a failed server request');
+    await page.unroute(logoutRequest);
     await page.goto(myListings);
     await heading('Welcome back').waitFor();
 

@@ -62,7 +62,9 @@ export async function createSupabaseAuth(url, anonKey) {
       };
     },
     async logout(redirect) {
-      await data(session.signOut({ scope: 'local' }));
+      const { error } = await session.signOut({ scope: 'local' });
+      // Local sign-out can clear the browser session even if server revocation fails.
+      if (error && await getSession()) throw error;
       if (redirect) window.location.replace('/');
     },
     redirectToLogin(returnTo) {
