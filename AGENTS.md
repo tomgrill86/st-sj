@@ -16,14 +16,15 @@ STÆSJ is a Norwegian marketplace for creating, publishing and managing listings
 - The original workflow covered main pushes and PRs targeting main. See Current validation for migration-branch coverage.
 - Base44 SDK and Vite plugin, client, AuthContext and entity definitions remain in source. No runtime independence has been demonstrated.
 
-## Current validation (2026-12-02)
+## Current validation (2026-12-04)
 
-The reference snapshot for [issue #2](https://github.com/tomgrill86/st-sj/issues/2) is `1d50e1973d9dbd829aa2d96c703cc2ed383b434f` on `migration/remove-base44`.
+The reference snapshot for [issue #2](https://github.com/tomgrill86/st-sj/issues/2) is `024cb2fa0122ef1e5ffe440836fb02ef682e2c41` on `migration/remove-base44`. The runs below tested that snapshot with synthetic data and local Supabase.
 
-- [Node.js CI run 46813637300](https://github.com/tomgrill86/st-sj/actions/runs/46813637300) passed type checking, lint, build, 57 tests and `npm audit --audit-level=low` on Node 22.
-- [Supabase validation run 46813637261](https://github.com/tomgrill86/st-sj/actions/runs/46813637261) passed database, REST and Chromium tests against a local Supabase instance using synthetic accounts and listings.
-- The Auth browser test covers email confirmation, password recovery and access to My listings. The marketplace tests cover category selection, listing creation, editing, publishing, unpublishing, deletion and private image storage. They verify anonymous and cross-account access restrictions. The marketplace browser test also checks that the exercised flow sends no requests to Base44.
-- Work remains on MFA, favorites, reviews, messaging and removal of the legacy SDK. Any production rollout or data migration requires owner approval.
+- [Auth browser test](supabase/integration/auth-browser.test.mjs) covers registration, email confirmation, password recovery, sign-in and access to My listings before and after authentication.
+- [Marketplace browser test](supabase/integration/marketplace-browser.test.mjs) covers listing creation, reading, editing and deletion, category selection and filtering, and image upload and visibility. It verifies public visibility changes and account isolation in the same browser. Both browser tests check for unexpected legacy service requests.
+- [Database policy tests](supabase/tests/marketplace_rls.test.sql) and [REST integration test](supabase/integration/marketplace-api.test.mjs) cover access for anonymous users, owners and other accounts. The database suite passed all 22 checks. [Supabase validation](https://github.com/tomgrill86/st-sj/actions/runs/47382979550)
+- Node 22 CI passed type checking, lint, build, all 58 tests and `npm audit --audit-level=low` with zero findings. [Node.js CI](https://github.com/tomgrill86/st-sj/actions/runs/47382979475)
+- Issue #2 remains open for final acceptance. Track the wider migration work on MFA, favorites, reviews, messaging and legacy SDK removal separately. Any production rollout or data migration requires owner approval.
 - See [README.md](README.md) for Node checks and [supabase/README.md](supabase/README.md) for local integration testing.
 
 ## Ordered migration plan
