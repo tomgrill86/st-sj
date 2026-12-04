@@ -19,7 +19,7 @@ test('treats malformed listing IDs as unavailable before querying Supabase', asy
   assert.equal(new URL(url).searchParams.get('id'), 'eq.' + id);
 });
 
-test('rejects status changes and deletions without a listing ID before sending a request', async (t) => {
+test('rejects listing changes with missing or malformed IDs before sending a request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
   const market = createMarket();
 
@@ -28,6 +28,10 @@ test('rejects status changes and deletions without a listing ID before sending a
     await assert.rejects(market.remove(missingId), /Mangler annonse-ID/);
   }
 
+  const invalidId = 'ugyldig-id';
+  await assert.rejects(market.save(invalidId, { title: 'Syntetisk annonse' }), /Ugyldig annonse-ID/);
+  await assert.rejects(market.setStatus(invalidId, 'closed'), /Ugyldig annonse-ID/);
+  await assert.rejects(market.remove(invalidId), /Ugyldig annonse-ID/);
   assert.equal(fetch.mock.callCount(), 0);
 });
 
