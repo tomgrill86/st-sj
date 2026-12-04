@@ -7,6 +7,7 @@ import CategoryGrid from '@/components/marketplace/CategoryGrid';
 import ListingCard from '@/components/marketplace/ListingCard';
 import EmptyState from '@/components/marketplace/EmptyState';
 import { Wordmark } from '@/components/brand/Logo';
+import { Button } from '@/components/ui/button';
 
 export default function Home() {
   const market = useMarketplace();
@@ -15,7 +16,7 @@ export default function Home() {
     queryFn: async () => market.categories(),
   });
 
-  const { data: recent = [] } = useQuery({
+  const { data: recent = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['recent-listings'],
     queryFn: () => market.published(12),
   });
@@ -61,7 +62,14 @@ export default function Home() {
             </Link>
           </div>
 
-          {recent.length ? (
+          {isLoading ? (
+            <p role="status" className="text-sm text-muted-foreground">Henter annonser …</p>
+          ) : isLoadingError ? (
+            <div className="space-y-3">
+              <p role="alert" className="text-destructive">Kunne ikke hente annonsene på forsiden.</p>
+              <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
+            </div>
+          ) : recent.length ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {recent.map((listing) => (
                 <ListingCard key={listing.id} listing={listing} />
