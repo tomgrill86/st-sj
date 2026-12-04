@@ -296,6 +296,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     // Switch accounts without clearing browser storage or opening a new context.
     await owner.getByRole('button', { name: 'Logg ut' }).click();
+    await owner.waitForURL(app + '/');
     await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(owner, b);
     await owner.goto(app + '/my-listings');
@@ -304,6 +305,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('heading', { name: 'Listing not available' }).waitFor();
 
     await owner.getByRole('button', { name: 'Logg ut' }).click();
+    await owner.waitForURL(app + '/');
     await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(owner, a);
     await owner.goto(app + '/my-listings');
