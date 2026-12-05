@@ -16,6 +16,7 @@ export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const { legacy } = useMarketplace();
   const [logoutError, setLogoutError] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
   const [q, setQ] = useState('');
 
@@ -86,9 +87,16 @@ export default function Navbar() {
                   <Link to="/admin"><Shield className="h-5 w-5" /></Link>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={async () => {
+              <Button variant="ghost" size="sm" disabled={isLoggingOut} aria-busy={isLoggingOut} onClick={async () => {
                 setLogoutError(false);
-                try { await logout(); } catch { setLogoutError(true); }
+                setIsLoggingOut(true);
+                try {
+                  await logout();
+                } catch {
+                  setLogoutError(true);
+                } finally {
+                  setIsLoggingOut(false);
+                }
               }}>
                 Logg ut
               </Button>

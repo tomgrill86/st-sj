@@ -92,12 +92,23 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await page.goto(myListings);
     await heading('My listings').waitFor();
     const logoutRequest = (url) => url.origin === auth && url.pathname === '/auth/v1/logout';
+    const logoutResponse = Promise.withResolvers();
     let failedLogoutRequests = 0;
-    await page.route(logoutRequest, (route) => {
+    await page.route(logoutRequest, async (route) => {
       failedLogoutRequests++;
+      await logoutResponse.promise;
       return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' } });
     });
-    await button('Logg ut').click();
+    const logoutButton = button('Logg ut');
+    try {
+      await Promise.all([
+        page.waitForRequest((request) => request.method() === 'POST' && logoutRequest(new URL(request.url()))),
+        logoutButton.click(),
+      ]);
+      assert.equal(await logoutButton.isDisabled(), true, 'Logout is disabled while Supabase is responding');
+    } finally {
+      logoutResponse.resolve();
+    }
     await page.waitForURL(app + '/');
     assert.ok(failedLogoutRequests > 0, 'The local logout survived a failed server request');
     await page.unroute(logoutRequest);
