@@ -18,7 +18,8 @@ npm test
 npm audit --audit-level=low
 ```
 
-`npm test` kjører E2EE-testene. For databasepolicyer, REST, innlogging og
+`npm test` kjører testene for ende-til-ende-kryptering (E2EE) og
+Supabase-klienten for markedsplassen. For databasepolicyer, REST, innlogging og
 markedsplassflyten i Chromium, følg Supabase-veiledningen og stegene i
 [Supabase-valideringen](.github/workflows/supabase-tests.yml).
 
