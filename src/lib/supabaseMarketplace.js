@@ -65,9 +65,13 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       })).map(listing);
     },
     async owned(userId) {
+      const session = await getSession();
+      if (!session?.user?.id || session.user.id !== userId || !session.access_token) {
+        throw new Error('Logg inn for å se dine annonser.');
+      }
       return (await rest('listings', {
         select: fields, seller_id: 'eq.' + userId, order: 'created_at.desc', limit: '100',
-      })).map(listing);
+      }, 'GET', undefined, session.access_token)).map(listing);
     },
     async listing(id) {
       if (typeof id !== 'string' || !listingIdPattern.test(id)) return null;

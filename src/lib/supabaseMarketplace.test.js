@@ -21,6 +21,25 @@ test('treats malformed listing IDs as unavailable before querying Supabase', asy
   assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, 'Bearer test-key');
 });
 
+test('reads owned listings only with a session for the requested account', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id, seller_id: id }]));
+  const otherId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+
+  for (const session of [null, { user: { id } }, { user: { id: otherId }, access_token: 'other-session' }]) {
+    await assert.rejects(createMarket(session).owned(id), /Logg inn for å se dine annonser/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const getSession = t.mock.fn(async () => ({ user: { id }, access_token: 'owner-session' }));
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', getSession);
+  assert.equal((await market.owned(id))[0].seller_id, id);
+  assert.equal(getSession.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(new URL(url).searchParams.get('seller_id'), 'eq.' + id);
+  assert.equal(options.headers.Authorization, 'Bearer owner-session');
+});
+
 test('rejects listing changes with missing or malformed IDs before sending a request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
   const market = createMarket();
