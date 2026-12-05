@@ -120,3 +120,21 @@ test('does not send an image upload without an authenticated session token', asy
   await assert.rejects(market.uploadImage(file), /Logg inn for å laste opp bilder/);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('rejects unsupported image types and sizes before preparing an upload', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  const getSession = t.mock.fn(async () => null);
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', getSession);
+  const invalidFiles = [
+    new Blob(['synthetic'], { type: 'image/gif' }),
+    new Blob(['synthetic'], { type: 'constructor' }),
+    new Blob([], { type: 'image/png' }),
+    new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: 'image/webp' }),
+  ];
+
+  for (const file of invalidFiles) {
+    await assert.rejects(market.uploadImage(file), /Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB/);
+  }
+  assert.equal(getSession.mock.callCount(), 0);
+  assert.equal(fetch.mock.callCount(), 0);
+});

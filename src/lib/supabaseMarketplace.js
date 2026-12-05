@@ -1,6 +1,10 @@
 const bucket = 'listing-images';
 const listingIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const types = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const imageExtensions = new Map([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+]);
 const fields = 'id,seller_id,title,description,listing_type,price_minor,currency,category_id,condition,location,tags,status,created_at,image_paths,categories(name,slug)';
 
 function listing(row) {
@@ -89,7 +93,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     setStatus: (id, status) => change(id, 'PATCH', { status }),
     remove: (id) => change(id, 'DELETE'),
     async uploadImage(file) {
-      const extension = types[file.type];
+      const extension = imageExtensions.get(file.type);
       if (!extension || !file.size || file.size > 5242880) {
         throw new Error('Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.');
       }
