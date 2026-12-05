@@ -135,8 +135,16 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await page.getByRole('alert').filter({ hasText: 'Passwords do not match' }).waitFor();
     await heading('New password').waitFor();
     await confirmation.fill(newPassword);
+    let failedRecoveryLogouts = 0;
+    await page.route(logoutRequest, (route) => {
+      failedRecoveryLogouts++;
+      return route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' } });
+    });
     await button('Reset password').click();
     await heading('Welcome back').waitFor();
+    assert.ok(failedRecoveryLogouts > 0, 'The password reset reached a failed recovery logout request');
+    assert.ok(await page.evaluate((key) => localStorage.getItem(key) === null, 'staesj-recovery:' + auth));
+    await page.unroute(logoutRequest);
 
     const destination = myListings + '?source=auth-test';
     await page.goto(destination);

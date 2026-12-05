@@ -6,6 +6,12 @@ async function data(operation) {
   return result;
 }
 
+async function clearLocalSession(client) {
+  const { error } = await client.signOut({ scope: 'local' });
+  // Local sign-out can clear the browser session even if server revocation fails.
+  if (error && (await data(client.getSession())).session) throw error;
+}
+
 export async function createSupabaseAuth(url, anonKey) {
   const origin = window.location.origin;
   const options = {
@@ -51,7 +57,7 @@ export async function createSupabaseAuth(url, anonKey) {
       if (!recoveryUserId || recoveryUserId !== user?.id) throw new Error('Åpne en gyldig lenke.');
       await data(recovery.updateUser({ password: newPassword }));
       recoveryUserId = undefined;
-      await data(recovery.signOut({ scope: 'local' }));
+      await clearLocalSession(recovery);
     },
     async me() {
       const { user } = await data(session.getUser());
@@ -62,9 +68,7 @@ export async function createSupabaseAuth(url, anonKey) {
       };
     },
     async logout(redirect) {
-      const { error } = await session.signOut({ scope: 'local' });
-      // Local sign-out can clear the browser session even if server revocation fails.
-      if (error && await getSession()) throw error;
+      await clearLocalSession(session);
       if (redirect) window.location.replace('/');
     },
     redirectToLogin(returnTo) {
