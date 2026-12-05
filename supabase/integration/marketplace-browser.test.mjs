@@ -293,10 +293,32 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const field = owner.getByPlaceholder('Hva selger du?');
     await owner.waitForFunction((title) => Array.from(document.querySelectorAll('input'))
       .some((input) => input.placeholder === 'Hva selger du?' && input.value === title), title);
+    const { promise: allowListingRefresh, resolve: releaseListingRefresh } = Promise.withResolvers();
+    await owner.route(listingRequests, async (route) => {
+      if (route.request().method() === 'GET') await allowListingRefresh;
+      await route.continue();
+    });
     const removeImage = owner.getByRole('button', { name: 'Remove image', exact: true });
-    assert.equal(await removeImage.count(), 3);
-    await removeImage.last().click();
-    await field.fill(editedTitle);
+    const refreshedLocation = 'Syntetisk oppdatert sted';
+    try {
+      await admin('/rest/v1/listings?id=eq.' + id, 'PATCH', { location: refreshedLocation });
+      const refresh = owner.waitForRequest((request) =>
+        request.method() === 'GET' && listingRequests(new URL(request.url())));
+      await owner.getByRole('link', { name: 'Forhåndsvis' }).click();
+      await refresh;
+      await owner.getByRole('link', { name: 'Edit listing' }).click();
+      await field.waitFor();
+      assert.equal(await removeImage.count(), 3);
+      await removeImage.last().click();
+      await field.fill(editedTitle);
+    } finally {
+      releaseListingRefresh();
+    }
+    await owner.waitForFunction((location) =>
+      document.querySelector('input[placeholder="By, Land"]')?.value === location, refreshedLocation);
+    assert.equal(await field.inputValue(), editedTitle);
+    assert.equal(await removeImage.count(), 2);
+    await owner.unroute(listingRequests);
     await owner.getByRole('button', { name: 'Publiser endringer' }).click();
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
 

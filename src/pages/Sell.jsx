@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Trash2, Save, Send } from 'lucide-react';
@@ -27,12 +27,53 @@ const emptyForm = {
 export default function Sell() {
   const [params] = useSearchParams();
   const editId = params.get('edit');
+  const { user } = useAuth();
+  const market = useMarketplace();
+
+  const { data: existing, isPending, isError, refetch } = useQuery({
+    queryKey: ['listing', editId, user?.id],
+    queryFn: () => market.listing(editId),
+    enabled: !!editId,
+  });
+
+  if (editId && isPending) return <p className="p-8">Laster annonse…</p>;
+  if (editId && isError && existing === undefined) {
+    return (
+      <div className="space-y-3 p-8">
+        <p role="alert" className="text-destructive">Kunne ikke hente annonsen for redigering.</p>
+        <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
+      </div>
+    );
+  }
+  if (editId && (!existing || (market.legacy ? existing.created_by_id : existing.seller_id) !== user?.id)) {
+    return <h1 className="p-8 text-2xl">Du har ikke tilgang til å redigere annonsen</h1>;
+  }
+
+  return <ListingEditor key={JSON.stringify([user?.id, editId])} editId={editId} existing={existing} />;
+}
+
+function ListingEditor({ editId, existing }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const market = useMarketplace();
   const qc = useQueryClient();
-
-  const [form, setForm] = useState(emptyForm);
+  const [edits, setEdits] = useState({});
+  const listingFields = existing ? {
+    title: existing.title || '',
+    description: existing.description || '',
+    listing_type: existing.listing_type || 'good',
+    price: existing.price ?? '',
+    currency: existing.currency || 'NOK',
+    category_id: existing.category_id || '',
+    category: existing.category || '',
+    subcategory: existing.subcategory || '',
+    condition: existing.condition || 'not_applicable',
+    location: existing.location || '',
+    images: existing.images || [],
+    tags: (existing.tags || []).join(', '),
+  } : emptyForm;
+  // Refetches update untouched fields while the editor retains local changes.
+  const form = { ...listingFields, ...edits };
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -41,33 +82,7 @@ export default function Sell() {
     queryKey: ['categories'], queryFn: () => market.categories(),
   });
 
-  const { data: existing, isPending, isError, refetch } = useQuery({
-    queryKey: ['listing', editId, user?.id],
-    queryFn: () => market.listing(editId),
-    enabled: !!editId,
-  });
-
-  useEffect(() => {
-    if (!editId) setForm(emptyForm);
-    else if (existing) {
-      setForm({
-        title: existing.title || '',
-        description: existing.description || '',
-        listing_type: existing.listing_type || 'good',
-        price: existing.price ?? '',
-        currency: existing.currency || 'NOK',
-        category_id: existing.category_id || '',
-        category: existing.category || '',
-        subcategory: existing.subcategory || '',
-        condition: existing.condition || 'not_applicable',
-        location: existing.location || '',
-        images: existing.images || [],
-        tags: (existing.tags || []).join(', '),
-      });
-    }
-  }, [editId, existing]);
-
-  const update = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+  const update = (key, value) => setEdits((previous) => ({ ...previous, [key]: value }));
 
   const onCategoryChange = (id) => {
     const cat = categories.find((c) => c.id === id);
@@ -99,9 +114,8 @@ export default function Sell() {
     return forPublish ? listingPublicationError(form) : '';
   };
 
-  const canEdit = !editId || (existing && (market.legacy ? existing.created_by_id : existing.seller_id) === user?.id);
   const save = async (status) => {
-    if (!canEdit || saving || uploading) return;
+    if (saving || uploading) return;
     const err = validate(status === 'published');
     if (err) { setError(err); return; }
     setError('');
@@ -118,7 +132,7 @@ export default function Sell() {
   };
 
   const remove = async () => {
-    if (!editId || !canEdit || saving || uploading) return;
+    if (!editId || saving || uploading) return;
     if (!confirm('Slette denne annonsen permanent?')) return;
     setSaving(true);
     try {
@@ -132,19 +146,8 @@ export default function Sell() {
   };
 
   const applyDraft = (d) => {
-    setForm((f) => ({ ...f, ...d }));
+    setEdits((previous) => ({ ...previous, ...d }));
   };
-
-  if (editId && isPending) return <p className="p-8">Laster annonse…</p>;
-  if (editId && isError && existing === undefined) {
-    return (
-      <div className="space-y-3 p-8">
-        <p role="alert" className="text-destructive">Kunne ikke hente annonsen for redigering.</p>
-        <Button variant="outline" onClick={() => refetch()}>Prøv igjen</Button>
-      </div>
-    );
-  }
-  if (!canEdit) return <h1 className="p-8 text-2xl">Du har ikke tilgang til å redigere annonsen</h1>;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
