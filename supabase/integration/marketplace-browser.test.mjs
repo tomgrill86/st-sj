@@ -98,6 +98,10 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const visitor = await newPage('visitor');
     await login(owner, a);
 
+    await owner.goto(app + '/sell?edit=');
+    await owner.getByRole('alert').filter({ hasText: 'Mangler annonse-ID.' }).waitFor();
+    assert.equal(await owner.getByPlaceholder('Hva selger du?').count(), 0);
+
     const title = 'Syntetisk STÆSJ ' + randomUUID();
     const editedTitle = title + ' redigert';
     const categoryRequests = (url) => url.origin === api && url.pathname === '/rest/v1/categories';

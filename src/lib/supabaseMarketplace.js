@@ -81,7 +81,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     save(id, value) {
       const { title, description, listing_type, price, currency, category_id, condition,
         location, tags, status, images } = value;
-      return change(id, id ? 'PATCH' : 'POST', {
+      return change(id, id == null ? 'POST' : 'PATCH', {
         title, description, listing_type, price_minor: Math.round(price * 100), currency, category_id,
         condition, location, tags, status, image_paths: images,
       });

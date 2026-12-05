@@ -42,7 +42,7 @@ test('reads owned listings only with a session for the requested account', async
 
 test('rejects listing changes with missing or malformed IDs before sending a request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
-  const market = createMarket();
+  const market = createMarket({ user: { id }, access_token: 'synthetic-session' });
 
   for (const missingId of [undefined, null, '', '   ']) {
     await assert.rejects(market.setStatus(missingId, 'closed'), /Mangler annonse-ID/);
@@ -50,6 +50,8 @@ test('rejects listing changes with missing or malformed IDs before sending a req
   }
 
   const invalidId = 'ugyldig-id';
+  const draft = { title: 'Syntetisk annonse' };
+  await assert.rejects(market.save('', draft), /Mangler annonse-ID/);
   await assert.rejects(market.save(invalidId, { title: 'Syntetisk annonse' }), /Ugyldig annonse-ID/);
   await assert.rejects(market.setStatus(invalidId, 'closed'), /Ugyldig annonse-ID/);
   await assert.rejects(market.remove(invalidId), /Ugyldig annonse-ID/);

@@ -36,6 +36,7 @@ export default function Sell() {
     enabled: !!editId,
   });
 
+  if (editId === '') return <p role="alert" className="p-8">Mangler annonse-ID.</p>;
   if (editId && isPending) return <p className="p-8">Laster annonse…</p>;
   if (editId && isError && existing === undefined) {
     return (
