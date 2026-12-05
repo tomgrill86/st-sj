@@ -30,9 +30,9 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return response;
   }
 
-  async function rest(table, params, method = 'GET', json = undefined) {
+  async function rest(table, params, method = 'GET', json = undefined, accessToken = undefined) {
     const response = await request('/rest/v1/' + table + '?' + new URLSearchParams(params), {
-      method, json, headers: { Prefer: 'return=representation' },
+      method, json, accessToken, headers: { Prefer: 'return=representation' },
     });
     return response.json();
   }
@@ -43,8 +43,11 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       if (typeof id !== 'string' || !id.trim()) throw new Error('Mangler annonse-ID.');
       if (!listingIdPattern.test(id)) throw new Error('Ugyldig annonse-ID.');
     }
+    const session = await getSession();
+    if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å endre annonser.');
+
     const filter = creating ? {} : { id: 'eq.' + id };
-    const [row] = await rest('listings', { select: fields, ...filter }, method, payload);
+    const [row] = await rest('listings', { select: fields, ...filter }, method, payload, session.access_token);
     if (!row) throw new Error('Annonsen finnes ikke eller du mangler tilgang.');
     return listing(row);
   }

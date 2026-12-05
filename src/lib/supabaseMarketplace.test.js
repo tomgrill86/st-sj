@@ -3,7 +3,8 @@ import test from 'node:test';
 import { createSupabaseMarketplace } from './supabaseMarketplace.js';
 
 const id = 'e570f5a8-3927-404f-9b28-68671150bace';
-const createMarket = () => createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => null);
+const createMarket = (session = null) =>
+  createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => session);
 
 test('treats malformed listing IDs as unavailable before querying Supabase', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
@@ -17,6 +18,7 @@ test('treats malformed listing IDs as unavailable before querying Supabase', asy
   assert.equal((await market.listing(id)).id, id);
   const [url] = fetch.mock.calls[0].arguments;
   assert.equal(new URL(url).searchParams.get('id'), 'eq.' + id);
+  assert.equal(fetch.mock.calls[0].arguments[1].headers.Authorization, 'Bearer test-key');
 });
 
 test('rejects listing changes with missing or malformed IDs before sending a request', async (t) => {
@@ -37,7 +39,7 @@ test('rejects listing changes with missing or malformed IDs before sending a req
 
 test('filters existing listing writes by ID and still allows listing creation', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
-  const market = createMarket();
+  const market = createMarket({ user: { id }, access_token: 'synthetic-session' });
   const draft = { title: 'Syntetisk annonse', price: 25, status: 'draft' };
 
   await market.save(id, draft);
@@ -47,12 +49,29 @@ test('filters existing listing writes by ID and still allows listing creation', 
 
   const requests = fetch.mock.calls.map(({ arguments: [url, options] }) =>
     [options.method, new URL(url).searchParams.get('id')]);
+  for (const { arguments: [, options] } of fetch.mock.calls) {
+    assert.equal(options.headers.Authorization, 'Bearer synthetic-session');
+  }
   assert.deepEqual(requests, [
     ['PATCH', 'eq.' + id],
     ['PATCH', 'eq.' + id],
     ['DELETE', 'eq.' + id],
     ['POST', null],
   ]);
+});
+
+test('rejects listing writes locally when the authenticated session is missing or incomplete', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
+  const draft = { title: 'Syntetisk annonse', price: 25, status: 'draft' };
+
+  for (const session of [null, { user: { id } }, { access_token: 'synthetic-session' }]) {
+    const market = createMarket(session);
+    await assert.rejects(market.save(null, draft), /Logg inn for å endre annonser/);
+    await assert.rejects(market.save(id, draft), /Logg inn for å endre annonser/);
+    await assert.rejects(market.setStatus(id, 'closed'), /Logg inn for å endre annonser/);
+    await assert.rejects(market.remove(id), /Logg inn for å endre annonser/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test('uses the same authenticated session for the image path and upload request', async (t) => {
