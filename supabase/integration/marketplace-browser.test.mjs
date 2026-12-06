@@ -326,6 +326,19 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     assert.equal(await browseCategory.inputValue(), category.slug);
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
 
+    const listingSearch = app + '/browse?q=' + encodeURIComponent(title);
+    try {
+      await admin(listingRecord, 'PATCH', { price_minor: null });
+      await visitor.goto(listingSearch);
+      await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+      await visitor.getByPlaceholder('Max', { exact: true }).fill('200');
+      await visitor.getByText('No listings match your search').waitFor();
+    } finally {
+      await admin(listingRecord, 'PATCH', { price_minor: publishedListing.price_minor });
+    }
+    await visitor.goto(listingSearch + '&maxPrice=200');
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+
     await other.goto(app + detail);
     await other.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(await other.getByRole('link', { name: 'Edit listing' }).count(), 0);

@@ -59,6 +59,9 @@ export default function Browse() {
     }
     if (filters.condition) result = result.filter((l) => l.condition === filters.condition);
     if (filters.currency) result = result.filter((l) => (l.currency || 'USD') === filters.currency);
+    if (!market.legacy && (filters.minPrice || filters.maxPrice)) {
+      result = result.filter((listing) => listing.price != null);
+    }
     if (filters.minPrice) result = result.filter((l) => Number(l.price) >= Number(filters.minPrice));
     if (filters.maxPrice) result = result.filter((l) => Number(l.price) <= Number(filters.maxPrice));
 
