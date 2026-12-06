@@ -105,10 +105,11 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const title = 'Syntetisk STÆSJ ' + randomUUID();
     const editedTitle = title + ' redigert';
     const categoryRequests = (url) => url.origin === api && url.pathname === '/rest/v1/categories';
-    await owner.route(categoryRequests, (route) => route.fulfill({
+    const temporarilyUnavailable = (route) => route.fulfill({
       status: 503,
       headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
-    }));
+    });
+    await owner.route(categoryRequests, temporarilyUnavailable);
     await owner.goto(app + '/sell');
     const titleInput = owner.getByPlaceholder('Hva selger du?');
     await titleInput.fill(title);
@@ -119,15 +120,32 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('button', { name: 'Prøv kategorier igjen' }).click();
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
     assert.equal(await titleInput.inputValue(), title);
-    await owner.locator('input[type=file]').setInputFiles([
+
+    const imageInput = owner.locator('input[type=file]');
+    const images = Array.from({ length: 9 }, (_, index) =>
+      ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png }));
+    const uploads = (url) => url.origin === api && url.pathname.startsWith('/storage/v1/object/listing-images/');
+    const uploadedImages = owner.getByRole('button', { name: 'Remove image', exact: true });
+    await owner.route(uploads, temporarilyUnavailable);
+    await imageInput.setInputFiles(images[0]);
+    const uploadError = owner.getByRole('alert').filter({ hasText: 'Forespørselen kunne ikke fullføres (503).' });
+    await uploadError.waitFor();
+    assert.equal(await imageInput.inputValue(), '', 'The same file can be selected again');
+    assert.ok(await owner.getByRole('button', { name: 'Add image' }).isEnabled());
+    assert.equal(await uploadedImages.count(), 0);
+    assert.equal(imagePaths.size, 0);
+    assert.equal(await titleInput.inputValue(), title);
+    await owner.unroute(uploads);
+
+    await imageInput.setInputFiles([
       { name: 'tomt.png', mimeType: 'image/png', buffer: Buffer.alloc(0) },
-      ...Array.from({ length: 9 }, (_, index) => ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png })),
+      ...images,
     ]);
     await owner.getByRole('alert')
       .filter({ hasText: 'Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.' })
       .filter({ hasText: 'Du kan ha maks 8 bilder per annonse. Resten av filene ble ikke lastet opp.' })
       .waitFor();
-    const uploadedImages = owner.getByRole('button', { name: 'Remove image', exact: true });
+    assert.equal(await uploadError.count(), 0);
     assert.equal(await uploadedImages.count(), 8);
     assert.equal(imagePaths.size, 8);
     for (let index = 7; index >= 3; index--) await uploadedImages.nth(index).click();
@@ -147,10 +165,6 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     const { promise: allowDraftSave, resolve: releaseDraftSave } = Promise.withResolvers();
     const listingRequests = (url) => url.origin === api && url.pathname === '/rest/v1/listings';
-    const temporarilyUnavailable = (route) => route.fulfill({
-      status: 503,
-      headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' },
-    });
     await owner.route(listingRequests, async (route) => {
       if (route.request().method() === 'POST') await allowDraftSave;
       await route.continue();
