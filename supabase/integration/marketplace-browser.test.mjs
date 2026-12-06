@@ -121,6 +121,15 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByLabel('Kategori', { exact: true }).selectOption(category.id);
     assert.equal(await titleInput.inputValue(), title);
 
+    const saveDraft = owner.getByRole('button', { name: 'Lagre utkast' });
+    await titleInput.fill('📦📦');
+    await saveDraft.click();
+    await owner.getByRole('alert').filter({ hasText: 'Tittelen må være minst 3 tegn.' }).waitFor();
+    await titleInput.fill('A'.repeat(141));
+    await saveDraft.click();
+    await owner.getByRole('alert').filter({ hasText: 'Tittelen kan ha maks 140 tegn.' }).waitFor();
+    await titleInput.fill(title);
+
     const imageInput = owner.locator('input[type=file]');
     const images = Array.from({ length: 9 }, (_, index) =>
       ({ name: `syntetisk-${index + 1}.png`, mimeType: 'image/png', buffer: png }));

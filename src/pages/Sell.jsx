@@ -110,7 +110,10 @@ function ListingEditor({ editId, existing }) {
   });
 
   const validate = (forPublish) => {
-    if (!form.title.trim() || form.title.trim().length < 3) return 'Tittelen må være minst 3 tegn.';
+    const title = form.title.trim();
+    const titleLength = market.legacy ? title.length : Array.from(title).length;
+    if (titleLength < 3) return 'Tittelen må være minst 3 tegn.';
+    if (!market.legacy && titleLength > 140) return 'Tittelen kan ha maks 140 tegn.';
     if (form.price === '' || !Number.isSafeInteger(Math.round(Number(form.price) * 100)) || Number(form.price) < 0) return 'Vennligst fyll inn gyldig pris.';
     return forPublish ? listingPublicationError(form) : '';
   };
@@ -157,7 +160,7 @@ function ListingEditor({ editId, existing }) {
         <p className="mt-1 text-sm text-muted-foreground">{editId ? 'Oppdater annonsedetaljene dine.' : 'Opprett en annonse for produktet eller tjenesten din.'}</p>
       </div>
 
-      {error && <div className="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
+      {error && <div role="alert" className="mb-6 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{error}</div>}
 
       <div className={market.legacy ? "grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]" : "max-w-3xl"}>
         <div className="space-y-6">
