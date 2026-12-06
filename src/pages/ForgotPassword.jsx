@@ -37,9 +37,14 @@ export default function ForgotPassword({ auth = base44.auth } = {}) {
       }
     >
       {sent ? (
-        <p className="text-sm text-foreground text-center">
-          If an account exists with that email, you'll receive a password reset link shortly.
-        </p>
+        <div className="space-y-4">
+          <p className="text-sm text-foreground text-center">
+            If an account exists with that email, you'll receive a password reset link shortly.
+          </p>
+          <Button type="button" variant="outline" className="w-full" onClick={() => setSent(false)}>
+            Prøv igjen
+          </Button>
+        </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">

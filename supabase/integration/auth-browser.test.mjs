@@ -116,9 +116,22 @@ test('ordinary STÆSJ app confirms email, recovers passwords and protects My lis
     await heading('Welcome back').waitFor();
 
     await page.getByRole('link', { name: 'Forgot password?' }).click();
-    await page.getByLabel('Email address').fill(email);
+    const recoveryEmail = page.getByLabel('Email address');
+    const recoveryRequest = (url) => url.origin === auth && url.pathname === '/auth/v1/recover';
+    await recoveryEmail.fill(email);
+    await page.route(recoveryRequest, (route) =>
+      route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': app, 'Access-Control-Allow-Headers': '*' } }));
+    const failedRecoveryRequest = page.waitForResponse((response) =>
+      recoveryRequest(new URL(response.url())) && response.request().method() === 'POST' && response.status() === 503);
     await button('Send reset link').click();
-    await page.getByText('If an account exists', { exact: false }).waitFor();
+    await failedRecoveryRequest;
+    const recoveryNotice = page.getByText('If an account exists', { exact: false });
+    await recoveryNotice.waitFor();
+    await page.unroute(recoveryRequest);
+    await button('Prøv igjen').click();
+    assert.equal(await recoveryEmail.inputValue(), email);
+    await button('Send reset link').click();
+    await recoveryNotice.waitFor();
     await openMailLink(page, email, 'recovery');
     await heading('New password').waitFor();
     assert.equal(new URL(page.url()).search, '');
