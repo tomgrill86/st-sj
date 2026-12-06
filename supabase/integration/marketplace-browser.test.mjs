@@ -313,7 +313,18 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByText('No listings match your search').waitFor();
     await visitor.goto(app + '/browse?category=' + encodeURIComponent(category.slug));
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    const categoryError = visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente kategoriene.' });
+    await categoryError.waitFor();
+    const browseCategory = visitor.getByLabel('Category', { exact: true });
+    assert.equal(await browseCategory.inputValue(), category.slug);
     await visitor.unroute(categoryRequests);
+    const categoryResponse = visitor.waitForResponse((response) =>
+      categoryRequests(new URL(response.url())) && response.ok());
+    await visitor.getByRole('button', { name: 'Prøv kategorier igjen' }).click();
+    await categoryResponse;
+    await categoryError.waitFor({ state: 'hidden' });
+    assert.equal(await browseCategory.inputValue(), category.slug);
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
 
     await other.goto(app + detail);
     await other.getByRole('heading', { name: title, exact: true }).waitFor();

@@ -24,7 +24,8 @@ export default function Browse() {
   }), [params]);
   const [showFilters, setShowFilters] = useState(false);
 
-  const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
+  const { data: categories = [], isLoadingError: categoriesUnavailable, isFetching: categoriesFetching,
+    refetch: reloadCategories } = useQuery({ queryKey: ['categories'], queryFn: () => market.categories() });
 
   const { data: listings = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['browse-listings'],
@@ -36,6 +37,10 @@ export default function Browse() {
     () => categories.find((c) => c.slug === filters.category),
     [categories, filters.category]
   );
+  const missingCategory = !market.legacy && filters.category && !categoryObj;
+  const selectedCategoryLabel = missingCategory
+    ? listings.find((listing) => listing.category_slug === filters.category)?.category || filters.category
+    : '';
 
   const filtered = useMemo(() => {
     let result = [...listings];
@@ -94,11 +99,20 @@ export default function Browse() {
             </div>
 
             <div>
-              <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">Category</label>
-              <select value={filters.category} onChange={(e) => update('category', e.target.value)} className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring">
+              <label htmlFor="browse-category" className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">Category</label>
+              <select id="browse-category" value={filters.category} onChange={(e) => update('category', e.target.value)} className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring">
                 <option value="">All categories</option>
+                {missingCategory && <option value={filters.category}>{selectedCategoryLabel}</option>}
                 {categories.map((c) => <option key={c.id} value={c.slug}>{c.name}</option>)}
               </select>
+              {!market.legacy && categoriesUnavailable && (
+                <div className="mt-2 space-y-2">
+                  <p role="alert" className="text-sm text-destructive">Kunne ikke hente kategoriene.</p>
+                  <Button variant="outline" size="sm" disabled={categoriesFetching} onClick={() => reloadCategories()}>
+                    Prøv kategorier igjen
+                  </Button>
+                </div>
+              )}
             </div>
 
             <div>
