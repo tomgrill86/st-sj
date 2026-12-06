@@ -253,6 +253,25 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('link', { name: category.name }).waitFor();
     await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), title);
+
+    const mainImage = visitor.getByRole('img', { name: title, exact: true });
+    const firstImageUrl = await mainImage.getAttribute('src');
+    await visitor.getByRole('button', { name: 'Thumbnail 2', exact: true }).click();
+    await visitor.waitForFunction(({ alt, firstImageUrl }) => Array.from(document.images).some((img) =>
+      img.alt === alt && img.naturalWidth > 0 && img.getAttribute('src') !== firstImageUrl), { alt: title, firstImageUrl });
+    const selectedImageUrl = await mainImage.getAttribute('src');
+    const listingRecord = '/rest/v1/listings?id=eq.' + id;
+    try {
+      await admin(listingRecord, 'PATCH', { image_paths: [imagePath, coverImagePath, secondImagePath] });
+      await visitor.evaluate(async (listingId) => {
+        const { queryClientInstance } = await import('/src/lib/query-client.js');
+        await queryClientInstance.invalidateQueries({ queryKey: ['listing', listingId] });
+      }, id);
+      await visitor.getByRole('button', { name: 'Thumbnail 1', exact: true, pressed: true }).waitFor();
+      assert.equal(await mainImage.getAttribute('src'), selectedImageUrl, 'Reordering keeps the selected image visible');
+    } finally {
+      await admin(listingRecord, 'PATCH', { image_paths: expectedImages });
+    }
     assert.ok((await readImage(secondImagePath)).ok, 'Attached image is publicly readable before editing');
     const signed = await fetch(api + '/storage/v1/object/sign/listing-images/' + imagePath, {
       method: 'POST', headers: {

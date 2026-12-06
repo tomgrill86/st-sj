@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ListingImage from './ListingImage';
 
 export default function ImageGallery({ images = [], title = '' }) {
-  const [active, setActive] = useState(0);
+  const [selection, setSelection] = useState({ source: null, index: 0 });
   if (!images.length) {
     return (
       <div className="flex aspect-square items-center justify-center rounded-2xl border border-border bg-muted">
@@ -11,7 +11,11 @@ export default function ImageGallery({ images = [], title = '' }) {
       </div>
     );
   }
-  const current = images[active] || images[0];
+  const active = images[selection.index] === selection.source
+    ? selection.index
+    : Math.max(0, images.indexOf(selection.source));
+  const current = images[active];
+  const selectImage = (index) => setSelection({ source: images[index], index });
 
   return (
     <div className="space-y-3">
@@ -20,14 +24,14 @@ export default function ImageGallery({ images = [], title = '' }) {
         {images.length > 1 && (
           <>
             <button
-              onClick={() => setActive((a) => (a - 1 + images.length) % images.length)}
+              onClick={() => selectImage((active - 1 + images.length) % images.length)}
               className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 shadow-sm backdrop-blur transition hover:bg-background"
               aria-label="Previous"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button
-              onClick={() => setActive((a) => (a + 1) % images.length)}
+              onClick={() => selectImage((active + 1) % images.length)}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-background/80 p-2 shadow-sm backdrop-blur transition hover:bg-background"
               aria-label="Next"
             >
@@ -42,7 +46,8 @@ export default function ImageGallery({ images = [], title = '' }) {
           {images.map((img, idx) => (
             <button
               key={idx}
-              onClick={() => setActive(idx)}
+              onClick={() => selectImage(idx)}
+              aria-pressed={idx === active}
               className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition ${
                 idx === active ? 'border-ring' : 'border-transparent hover:border-border'
               }`}
