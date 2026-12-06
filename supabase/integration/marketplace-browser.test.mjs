@@ -112,8 +112,9 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.route(categoryRequests, temporarilyUnavailable);
     await owner.goto(app + '/sell');
     const titleInput = owner.getByPlaceholder('Hva selger du?');
+    const priceInput = owner.getByPlaceholder('0,00');
     await titleInput.fill(title);
-    await owner.getByPlaceholder('0,00').fill('125.50');
+    await priceInput.fill('125.50');
     await owner.getByRole('alert').filter({ hasText: 'Kunne ikke hente kategoriene.' }).waitFor();
     assert.ok(await owner.getByLabel('Kategori', { exact: true }).isDisabled());
     await owner.unroute(categoryRequests);
@@ -129,6 +130,11 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await saveDraft.click();
     await owner.getByRole('alert').filter({ hasText: 'Tittelen kan ha maks 140 tegn.' }).waitFor();
     await titleInput.fill(title);
+    await priceInput.fill('125.501');
+    await saveDraft.click();
+    await owner.getByRole('alert').filter({ hasText: 'Prisen kan ha maks to desimaler.' }).waitFor();
+    assert.equal(await priceInput.inputValue(), '125.501');
+    await priceInput.fill('125.50');
 
     const imageInput = owner.locator('input[type=file]');
     const images = Array.from({ length: 9 }, (_, index) =>
@@ -182,7 +188,9 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       const draftRequest = owner.waitForRequest((request) =>
         listingRequests(new URL(request.url())) && request.method() === 'POST');
       await owner.getByRole('button', { name: 'Lagre utkast' }).click();
-      assert.deepEqual((await draftRequest).postDataJSON().image_paths, expectedImages);
+      const draft = (await draftRequest).postDataJSON();
+      assert.deepEqual(draft.image_paths, expectedImages);
+      assert.equal(draft.price_minor, 12550);
       assert.ok(await owner.getByRole('button', { name: 'Add image' }).isDisabled());
       assert.ok(await owner.getByRole('button', { name: 'Remove image' }).first().isDisabled());
       assert.ok(await owner.locator('input[type=file]').isDisabled());

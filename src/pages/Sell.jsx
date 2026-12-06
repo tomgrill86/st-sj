@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Eye, Trash2, Save, Send } from 'lucide-react';
@@ -58,6 +58,7 @@ function ListingEditor({ editId, existing }) {
   const { user } = useAuth();
   const market = useMarketplace();
   const qc = useQueryClient();
+  const priceInput = useRef(null);
   const [edits, setEdits] = useState({});
   const listingFields = existing ? {
     title: existing.title || '',
@@ -115,6 +116,7 @@ function ListingEditor({ editId, existing }) {
     if (titleLength < 3) return 'Tittelen må være minst 3 tegn.';
     if (!market.legacy && titleLength > 140) return 'Tittelen kan ha maks 140 tegn.';
     if (form.price === '' || !Number.isSafeInteger(Math.round(Number(form.price) * 100)) || Number(form.price) < 0) return 'Vennligst fyll inn gyldig pris.';
+    if (!market.legacy && priceInput.current?.validity.stepMismatch) return 'Prisen kan ha maks to desimaler.';
     return forPublish ? listingPublicationError(form) : '';
   };
 
@@ -185,7 +187,7 @@ function ListingEditor({ editId, existing }) {
           {/* Price */}
           <div className="rounded-2xl border border-border/60 bg-card p-5">
             <label className="mb-1.5 block text-sm font-medium">Pris * (NOK)</label>
-            <input type="number" min="0" step="0.01" value={form.price} onChange={(e) => update('price', e.target.value)} placeholder="0,00" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
+            <input ref={priceInput} type="number" min="0" step="0.01" value={form.price} onChange={(e) => update('price', e.target.value)} placeholder="0,00" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
           </div>
 
           {/* Category + condition */}
