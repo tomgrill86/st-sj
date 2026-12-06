@@ -173,7 +173,7 @@ function ListingEditor({ editId, existing }) {
           {/* Title */}
           <div className="rounded-2xl border border-border/60 bg-card p-5">
             <label className="mb-1.5 block text-sm font-medium">Tittel *</label>
-            <input value={form.title} onChange={(e) => update('title', e.target.value)} maxLength={140} placeholder="Hva selger du?" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
+            <input value={form.title} onChange={(e) => update('title', e.target.value)} maxLength={market.legacy ? 140 : undefined} placeholder="Hva selger du?" className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-ring" />
           </div>
 
           {/* Description */}
