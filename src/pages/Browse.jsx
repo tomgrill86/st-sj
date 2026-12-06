@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { SlidersHorizontal, Package } from 'lucide-react';
 import { useMarketplace } from '@/lib/marketplaceData';
 import ListingCard from '@/components/marketplace/ListingCard';
@@ -13,7 +13,7 @@ const CURRENCIES = ['NOK', 'USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'INR', 'BRL
 export default function Browse() {
   const market = useMarketplace();
   const [params, setParams] = useSearchParams();
-  const [filters, setFilters] = useState({
+  const filters = useMemo(() => ({
     q: params.get('q') || '',
     category: params.get('category') || '',
     condition: params.get('condition') || '',
@@ -21,17 +21,8 @@ export default function Browse() {
     minPrice: params.get('minPrice') || '',
     maxPrice: params.get('maxPrice') || '',
     sort: params.get('sort') || 'newest',
-  });
+  }), [params]);
   const [showFilters, setShowFilters] = useState(false);
-
-  // Sync URL params <-> filters
-  useEffect(() => {
-    /** @type {Record<string, string>} */
-    const next = {};
-    Object.entries(filters).forEach(([k, v]) => { if (v) next[k] = v; });
-    setParams(next, { replace: true });
-     
-  }, [filters]);
 
   const { data: categories = [] } = useQuery({ queryKey: ['categories'], queryFn: async () => market.categories() });
 
@@ -74,8 +65,13 @@ export default function Browse() {
     return result;
   }, [listings, filters, categoryObj, market.legacy]);
 
-  const update = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
-  const clearAll = () => setFilters({ q: '', category: '', condition: '', currency: '', minPrice: '', maxPrice: '', sort: 'newest' });
+  const update = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const clearAll = () => setParams({}, { replace: true });
 
   const activeFilterCount = Object.entries(filters).filter(([k, v]) => v && k !== 'sort' && k !== 'q').length;
 

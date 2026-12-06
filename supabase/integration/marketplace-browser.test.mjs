@@ -254,6 +254,17 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(new URL(visitor.url()).searchParams.get('q'), title);
+
+    const search = visitor.getByPlaceholder('Finn stæsj...', { exact: true }).first();
+    const unmatchedQuery = title + ' uten treff';
+    await search.fill(unmatchedQuery);
+    await search.press('Enter');
+    await visitor.getByText('No listings match your search').waitFor();
+    assert.equal(new URL(visitor.url()).searchParams.get('q'), unmatchedQuery);
+    await visitor.goBack();
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(new URL(visitor.url()).searchParams.get('q'), title);
+
     await visitor.route(listingRequests, temporarilyUnavailable);
     await visitor.getByRole('link', { name: new RegExp(title) }).click();
     await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsedetaljene.' }).waitFor();
