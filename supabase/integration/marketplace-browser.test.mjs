@@ -283,6 +283,9 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsedetaljene.' }).waitFor();
     assert.equal(await visitor.getByRole('heading', { name: 'Listing not available' }).count(), 0);
     await visitor.unroute(listingRequests);
+    const coverDownload = (url) => url.origin === api &&
+      url.pathname === '/storage/v1/object/authenticated/listing-images/' + coverImagePath;
+    await visitor.route(coverDownload, temporarilyUnavailable);
     const pendingListingResponse = visitor.waitForResponse((response) =>
       listingRequests(new URL(response.url())) && response.request().method() === 'GET' && response.ok());
     await visitor.getByRole('button', { name: 'Prøv igjen' }).click();
@@ -292,8 +295,13 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
     assert.equal(new URL(visitor.url()).pathname, detail);
     await visitor.getByRole('link', { name: category.name }).waitFor();
+    const imageError = visitor.getByRole('alert').filter({ hasText: 'Kunne ikke laste bildet.' });
+    await imageError.waitFor();
+    await visitor.unroute(coverDownload);
+    await visitor.getByRole('button', { name: 'Prøv bildet igjen' }).click();
     await visitor.waitForFunction((alt) => Array.from(document.images).some((img) =>
       img.alt === alt && img.naturalWidth > 0), title);
+    assert.equal(await imageError.count(), 0);
 
     const mainImage = visitor.getByRole('img', { name: title, exact: true });
     const firstImageUrl = await mainImage.getAttribute('src');

@@ -20,7 +20,7 @@ export default function ImageGallery({ images = [], title = '' }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
-        <ListingImage src={current} alt={title} fittingType="fill" className="h-full w-full object-cover" />
+        <ListingImage src={current} alt={title} fittingType="fill" className="h-full w-full object-cover" retryOnError />
         {images.length > 1 && (
           <>
             <button
