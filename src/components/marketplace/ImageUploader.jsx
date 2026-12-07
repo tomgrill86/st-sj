@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useMarketplace } from '@/lib/marketplaceData';
 import ListingImage from './ListingImage';
 
-export default function ImageUploader({ images = [], onChange, onUploading = (_busy) => {}, max = 8, disabled = false }) {
+export default function ImageUploader({ images = [], onChange, onUploading = (_busy) => {}, max = 8, disabled = false, sellerId }) {
   const market = useMarketplace();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -26,7 +26,7 @@ export default function ImageUploader({ images = [], onChange, onUploading = (_b
           break;
         }
         try {
-          urls.push(await market.uploadImage(file));
+          urls.push(await market.uploadImage(file, sellerId));
         } catch (e) {
           failures.add(e?.message || 'Opplastingen feilet.');
           if (market.legacy) break;

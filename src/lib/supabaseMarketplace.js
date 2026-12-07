@@ -18,6 +18,12 @@ function listing(row) {
   };
 }
 
+function ensureEditorAccount(session, expectedSellerId) {
+  if (expectedSellerId != null && session.user.id !== expectedSellerId) {
+    throw new Error('Kontoen har endret seg. Åpne annonseskjemaet på nytt.');
+  }
+}
+
 export function createSupabaseMarketplace(url, anonKey, getSession) {
   async function request(path, { method = 'GET', json, body, headers = {}, signal, accessToken } = {}) {
     signal?.throwIfAborted();
@@ -51,9 +57,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     }
     const session = await getSession();
     if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å endre annonser.');
-    if (expectedSellerId != null && session.user.id !== expectedSellerId) {
-      throw new Error('Kontoen har endret seg. Åpne annonseskjemaet på nytt.');
-    }
+    ensureEditorAccount(session, expectedSellerId);
 
     const filter = creating ? {} : { id: 'eq.' + id };
     const [row] = await rest('listings', { select: fields, ...filter }, method, payload, session.access_token);
@@ -97,13 +101,14 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     },
     setStatus: (id, status) => change(id, 'PATCH', { status }),
     remove: (id) => change(id, 'DELETE'),
-    async uploadImage(file) {
+    async uploadImage(file, expectedSellerId = undefined) {
       const extension = imageExtensions.get(file.type);
       if (!extension || !file.size || file.size > 5242880) {
         throw new Error('Velg et JPG-, PNG- eller WebP-bilde på maks 5 MB.');
       }
       const session = await getSession();
       if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å laste opp bilder.');
+      ensureEditorAccount(session, expectedSellerId);
       const path = session.user.id + '/' + crypto.randomUUID() + '.' + extension;
       await request('/storage/v1/object/' + bucket + '/' + imagePath(path), {
         method: 'POST', body: file, accessToken: session.access_token,

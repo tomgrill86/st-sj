@@ -136,6 +136,18 @@ test('does not send an image upload without an authenticated session token', asy
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test('rejects image uploads after the editor account changes', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  const editorId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const market = createMarket({ user: { id }, access_token: 'synthetic-session' });
+  const file = new Blob(['synthetic image'], { type: 'image/png' });
+
+  await assert.rejects(market.uploadImage(file, editorId), /Kontoen har endret seg/);
+  assert.equal(fetch.mock.callCount(), 0);
+  await market.uploadImage(file, id);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 test('rejects unsupported image types and sizes before preparing an upload', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   const getSession = t.mock.fn(async () => null);
