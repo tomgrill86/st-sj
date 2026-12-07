@@ -110,6 +110,20 @@ test('rejects a listing save after the editor account changes', async (t) => {
   assert.equal(Object.hasOwn(JSON.parse(fetch.mock.calls[0].arguments[1].body), 'seller_id'), false);
 });
 
+test('stops listing status changes and deletion after an account change', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
+  const previousAccount = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const market = createMarket({ user: { id }, access_token: 'synthetic-session' });
+
+  await assert.rejects(market.setStatus(id, 'closed', previousAccount), /Kontoen har endret seg/);
+  await assert.rejects(market.remove(id, previousAccount), /Kontoen har endret seg/);
+  assert.equal(fetch.mock.callCount(), 0);
+
+  await market.setStatus(id, 'closed', id);
+  await market.remove(id, id);
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [, options] }) => options.method), ['PATCH', 'DELETE']);
+});
+
 test('uses the same authenticated session for the image path and upload request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   const getSession = t.mock.fn(async () => null);

@@ -36,7 +36,7 @@ export default function MyListings() {
     }
   };
 
-  const updateStatus = (id, status) => mutate(() => market.setStatus(id, status));
+  const updateStatus = (id, status) => mutate(() => market.setStatus(id, status, user.id));
 
   const publish = (listing) => {
     const failure = market.legacy ? '' : listingPublicationError(listing);
@@ -48,7 +48,7 @@ export default function MyListings() {
   };
 
   const remove = (id) => {
-    if (confirm('Slette denne annonsen permanent?')) return mutate(() => market.remove(id));
+    if (confirm('Slette denne annonsen permanent?')) return mutate(() => market.remove(id, user.id));
   };
 
   const drafts = listings.filter((l) => l.status === 'draft');

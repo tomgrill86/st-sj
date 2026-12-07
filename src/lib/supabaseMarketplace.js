@@ -20,7 +20,7 @@ function listing(row) {
 
 function ensureEditorAccount(session, expectedSellerId) {
   if (expectedSellerId != null && session.user.id !== expectedSellerId) {
-    throw new Error('Kontoen har endret seg. Åpne annonseskjemaet på nytt.');
+    throw new Error('Kontoen har endret seg. Last inn siden på nytt.');
   }
 }
 
@@ -99,8 +99,8 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
         condition, location, tags, status, image_paths: images,
       }, editorId);
     },
-    setStatus: (id, status) => change(id, 'PATCH', { status }),
-    remove: (id) => change(id, 'DELETE'),
+    setStatus: (id, status, expectedSellerId = undefined) => change(id, 'PATCH', { status }, expectedSellerId),
+    remove: (id, expectedSellerId = undefined) => change(id, 'DELETE', undefined, expectedSellerId),
     async uploadImage(file, expectedSellerId = undefined) {
       const extension = imageExtensions.get(file.type);
       if (!extension || !file.size || file.size > 5242880) {

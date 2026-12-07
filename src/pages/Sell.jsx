@@ -142,7 +142,7 @@ function ListingEditor({ editId, existing }) {
     if (!confirm('Slette denne annonsen permanent?')) return;
     setSaving(true);
     try {
-      await market.remove(editId);
+      await market.remove(editId, user.id);
       await invalidateListings(qc);
       navigate('/my-listings');
     } catch (e) {
