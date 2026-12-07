@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const app = 'http://127.0.0.1:5173';
 const auth = 'http://127.0.0.1:54321';
-const mailpit = 'http://127.0.0.1:54324';
+const mailpit = 'http://127.0.0.1:' + (process.env.STAESJ_MAILPIT_PORT || '54324');
 
 async function waitForMarketplaceApp() {
   for (let attempt = 0; attempt < 40; attempt++) {

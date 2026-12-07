@@ -32,7 +32,13 @@ jobs:
         with:
           version: '^2'
       - name: Start local Supabase
-        run: supabase start
+        run: |
+          set -euo pipefail
+          # Use an available runner port for the Mailpit web interface.
+          mailpit_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("0.0.0.0", 0)); print(s.getsockname()[1])')
+          printf '\n[local_smtp]\nport = %s\n' "$mailpit_port" >> supabase/config.toml
+          printf 'STAESJ_MAILPIT_PORT=%s\n' "$mailpit_port" >> "$GITHUB_ENV"
+          supabase start
       - name: Verify local marketplace policies
         run: supabase test db
       - name: Verify marketplace RLS through REST
