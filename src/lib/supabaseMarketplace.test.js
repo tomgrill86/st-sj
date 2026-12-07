@@ -138,3 +138,23 @@ test('rejects unsupported image types and sizes before preparing an upload', asy
   assert.equal(getSession.mock.callCount(), 0);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('stops canceled image downloads before starting a Storage request', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('synthetic image'));
+  const getSession = t.mock.fn(async () => null);
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', getSession);
+  const path = id + '/synthetic.png';
+
+  await assert.rejects(market.downloadImage(path, AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(getSession.mock.callCount(), 0);
+
+  const pendingSession = Promise.withResolvers();
+  getSession.mock.mockImplementation(() => pendingSession.promise);
+  const controller = new AbortController();
+  const download = market.downloadImage(path, controller.signal);
+  assert.equal(getSession.mock.callCount(), 1);
+  controller.abort();
+  pendingSession.resolve(null);
+  await assert.rejects(download, { name: 'AbortError' });
+  assert.equal(fetch.mock.callCount(), 0);
+});

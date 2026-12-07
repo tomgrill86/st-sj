@@ -20,7 +20,9 @@ function listing(row) {
 
 export function createSupabaseMarketplace(url, anonKey, getSession) {
   async function request(path, { method = 'GET', json, body, headers = {}, signal, accessToken } = {}) {
+    signal?.throwIfAborted();
     const token = accessToken ?? (await getSession())?.access_token ?? anonKey;
+    signal?.throwIfAborted();
     const response = await fetch(url + path, {
       method, signal, cache: 'no-store', redirect: 'error',
       headers: {
