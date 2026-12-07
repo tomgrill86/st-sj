@@ -95,6 +95,21 @@ test('rejects listing writes locally when the authenticated session is missing o
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test('rejects a listing save after the editor account changes', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([{ id }]));
+  const editorId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const market = createMarket({ user: { id }, access_token: 'synthetic-session' });
+  const draft = { title: 'Syntetisk annonse', price: 25, seller_id: editorId };
+
+  await assert.rejects(market.save(null, draft), /Kontoen har endret seg/);
+  await assert.rejects(market.save(id, draft), /Kontoen har endret seg/);
+  assert.equal(fetch.mock.callCount(), 0);
+
+  await market.save(null, { ...draft, seller_id: id });
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(Object.hasOwn(JSON.parse(fetch.mock.calls[0].arguments[1].body), 'seller_id'), false);
+});
+
 test('uses the same authenticated session for the image path and upload request', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
   const getSession = t.mock.fn(async () => null);

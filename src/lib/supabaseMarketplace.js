@@ -43,7 +43,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return response.json();
   }
 
-  async function change(id, method, payload) {
+  async function change(id, method, payload, expectedSellerId = undefined) {
     const creating = method === 'POST';
     if (!creating) {
       if (typeof id !== 'string' || !id.trim()) throw new Error('Mangler annonse-ID.');
@@ -51,6 +51,9 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     }
     const session = await getSession();
     if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å endre annonser.');
+    if (expectedSellerId != null && session.user.id !== expectedSellerId) {
+      throw new Error('Kontoen har endret seg. Åpne annonseskjemaet på nytt.');
+    }
 
     const filter = creating ? {} : { id: 'eq.' + id };
     const [row] = await rest('listings', { select: fields, ...filter }, method, payload, session.access_token);
@@ -86,11 +89,11 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     },
     save(id, value) {
       const { title, description, listing_type, price, currency, category_id, condition,
-        location, tags, status, images } = value;
+        location, tags, status, images, seller_id: editorId } = value;
       return change(id, id == null ? 'POST' : 'PATCH', {
         title, description, listing_type, price_minor: Math.round(price * 100), currency, category_id,
         condition, location, tags, status, image_paths: images,
-      });
+      }, editorId);
     },
     setStatus: (id, status) => change(id, 'PATCH', { status }),
     remove: (id) => change(id, 'DELETE'),
