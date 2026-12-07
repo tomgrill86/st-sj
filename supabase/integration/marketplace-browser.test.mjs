@@ -327,14 +327,28 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
 
     const listingSearch = app + '/browse?q=' + encodeURIComponent(title);
+    const pricedListingId = randomUUID();
+    const pricedTitle = title + ' med pris';
     try {
       await admin(listingRecord, 'PATCH', { price_minor: null });
       await visitor.goto(listingSearch);
       await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
       await visitor.getByPlaceholder('Max', { exact: true }).fill('200');
       await visitor.getByText('No listings match your search').waitFor();
+
+      await admin('/rest/v1/listings', 'POST', {
+        id: pricedListingId, seller_id: a.id, title: pricedTitle, price_minor: 5000, status: 'published',
+      });
+      for (const sort of ['price_asc', 'price_desc']) {
+        await visitor.goto(listingSearch + '&sort=' + sort);
+        await visitor.getByRole('heading', { name: pricedTitle, exact: true }).waitFor();
+        await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+        assert.deepEqual(await visitor.getByRole('heading', { name: new RegExp('^' + title) }).allTextContents(),
+          [pricedTitle, title], 'An unpriced listing comes after a priced one for ' + sort);
+      }
     } finally {
       await admin(listingRecord, 'PATCH', { price_minor: publishedListing.price_minor });
+      await admin('/rest/v1/listings?id=eq.' + pricedListingId, 'DELETE');
     }
     await visitor.goto(listingSearch + '&maxPrice=200');
     await visitor.getByRole('heading', { name: title, exact: true }).waitFor();

@@ -66,8 +66,17 @@ export default function Browse() {
     if (filters.maxPrice) result = result.filter((l) => Number(l.price) <= Number(filters.maxPrice));
 
     switch (filters.sort) {
-      case 'price_asc': result.sort((a, b) => Number(a.price) - Number(b.price)); break;
-      case 'price_desc': result.sort((a, b) => Number(b.price) - Number(a.price)); break;
+      case 'price_asc':
+      case 'price_desc': {
+        const direction = filters.sort === 'price_asc' ? 1 : -1;
+        result.sort((a, b) => {
+          if (!market.legacy && (a.price == null || b.price == null)) {
+            return Number(a.price == null) - Number(b.price == null);
+          }
+          return direction * (Number(a.price) - Number(b.price));
+        });
+        break;
+      }
       default: result.sort((a, b) => new Date(b.created_date).getTime() - new Date(a.created_date).getTime());
     }
     return result;
