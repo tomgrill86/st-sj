@@ -109,13 +109,18 @@ export default function MyListings() {
       </div>
 
       {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
-      {isLoading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />)}</div>
-      ) : isError && !listings.length ? (
-        <div className="space-y-3">
-          <p role="alert" className="text-destructive">Kunne ikke hente annonsene dine.</p>
+      {isError && (
+        <div className="mb-6 space-y-3">
+          <p role="alert" className="text-destructive">
+            {listings.length
+              ? 'Kunne ikke oppdatere listen. Viser sist hentede annonser.'
+              : 'Kunne ikke hente annonsene dine.'}
+          </p>
           <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Prøv igjen</Button>
         </div>
+      )}
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl bg-muted" />)}</div>
       ) : listings.length ? (
         <>
           <Section title="Active" items={active} emptyText="No active listings." />
@@ -123,7 +128,7 @@ export default function MyListings() {
           <Section title="Sold" items={sold} emptyText="No sold listings." />
           {other.length > 0 && <Section title="Closed / Removed" items={other} emptyText="" />}
         </>
-      ) : (
+      ) : !isError && (
         <EmptyState icon={Package} title="You haven't listed anything yet" description="Lag din første annonse og begynn å selge på STÆSJ." actionLabel="Sell something" actionTo="/sell" />
       )}
     </div>

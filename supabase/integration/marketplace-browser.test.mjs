@@ -211,6 +211,19 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('button', { name: 'Prøv igjen' }).click();
     await owner.getByRole('heading', { name: title, exact: true }).waitFor();
 
+    await owner.route(listingRequests, temporarilyUnavailable);
+    await owner.evaluate(async () => {
+      const { queryClientInstance } = await import('/src/lib/query-client.js');
+      await queryClientInstance.invalidateQueries({ queryKey: ['my-listings'] });
+    });
+    const refreshError = owner.getByRole('alert').filter({ hasText: 'Viser sist hentede annonser.' });
+    await refreshError.waitFor();
+    assert.ok(await owner.getByRole('heading', { name: title, exact: true }).isVisible());
+    await owner.unroute(listingRequests);
+    await owner.getByRole('button', { name: 'Prøv igjen' }).click();
+    await refreshError.waitFor({ state: 'hidden' });
+    assert.ok(await owner.getByRole('heading', { name: title, exact: true }).isVisible());
+
     await visitor.goto(app + '/listing/ugyldig-id');
     await visitor.getByRole('heading', { name: 'Listing not available' }).waitFor();
     await visitor.goto(app + detail);
