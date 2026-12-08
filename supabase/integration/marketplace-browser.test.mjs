@@ -490,6 +490,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const staleEditorTitle = owner.getByPlaceholder('Hva selger du?');
     await staleEditorTitle.fill(editedTitle + ' fra gammel fane');
     const secondTab = await owner.context().newPage();
+    const listingsTab = await owner.context().newPage();
     const editorWrites = [];
     const observeEditorWrites = (request) => {
       const url = new URL(request.url());
@@ -498,7 +499,12 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       }
     };
     owner.on('request', observeEditorWrites);
+    listingsTab.on('request', observeEditorWrites);
     try {
+      await listingsTab.goto(app + '/my-listings');
+      const staleListing = listingsTab.getByRole('heading', { name: editedTitle, exact: true });
+      await staleListing.waitFor();
+
       await login(secondTab, b);
       const accountError = owner.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' });
       await owner.getByRole('button', { name: 'Lagre utkast' }).click();
@@ -507,10 +513,16 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       await imageInput.setInputFiles(images[0]);
       await accountError.nth(1).waitFor();
       assert.equal(await uploadedImages.count(), imageCount);
+
+      await listingsTab.getByRole('button', { name: 'Actions' }).click();
+      const staleConfirmation = listingsTab.waitForEvent('dialog').then((dialog) => dialog.accept());
+      await Promise.all([staleConfirmation, listingsTab.getByRole('button', { name: 'Slett', exact: true }).click()]);
+      await listingsTab.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' }).waitFor();
+      assert.ok(await staleListing.isVisible());
       assert.deepEqual(editorWrites, []);
     } finally {
       owner.off('request', observeEditorWrites);
-      await secondTab.close();
+      await Promise.all([secondTab.close(), listingsTab.close()]);
     }
     await login(owner, a);
     await owner.goto(app + '/my-listings');
