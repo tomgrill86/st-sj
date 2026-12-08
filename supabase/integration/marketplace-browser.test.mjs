@@ -490,20 +490,26 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const staleEditorTitle = owner.getByPlaceholder('Hva selger du?');
     await staleEditorTitle.fill(editedTitle + ' fra gammel fane');
     const secondTab = await owner.context().newPage();
-    const listingWrites = [];
-    const observeListingWrites = (request) => {
-      if (listingRequests(new URL(request.url())) && ['POST', 'PATCH', 'DELETE'].includes(request.method())) {
-        listingWrites.push(request.method());
+    const editorWrites = [];
+    const observeEditorWrites = (request) => {
+      const url = new URL(request.url());
+      if ((listingRequests(url) || uploads(url)) && ['POST', 'PATCH', 'DELETE'].includes(request.method())) {
+        editorWrites.push([request.method(), url.pathname]);
       }
     };
-    owner.on('request', observeListingWrites);
+    owner.on('request', observeEditorWrites);
     try {
       await login(secondTab, b);
+      const accountError = owner.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' });
       await owner.getByRole('button', { name: 'Lagre utkast' }).click();
-      await owner.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' }).waitFor();
-      assert.deepEqual(listingWrites, []);
+      await accountError.waitFor();
+      const imageCount = await uploadedImages.count();
+      await imageInput.setInputFiles(images[0]);
+      await accountError.nth(1).waitFor();
+      assert.equal(await uploadedImages.count(), imageCount);
+      assert.deepEqual(editorWrites, []);
     } finally {
-      owner.off('request', observeListingWrites);
+      owner.off('request', observeEditorWrites);
       await secondTab.close();
     }
     await login(owner, a);
