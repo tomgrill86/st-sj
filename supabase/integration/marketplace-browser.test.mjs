@@ -484,6 +484,31 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await login(owner, a);
     await owner.goto(app + '/my-listings');
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+
+    await owner.getByRole('button', { name: 'Actions' }).click();
+    await owner.getByRole('link', { name: 'Edit', exact: true }).click();
+    const staleEditorTitle = owner.getByPlaceholder('Hva selger du?');
+    await staleEditorTitle.fill(editedTitle + ' fra gammel fane');
+    const secondTab = await owner.context().newPage();
+    const listingWrites = [];
+    const observeListingWrites = (request) => {
+      if (listingRequests(new URL(request.url())) && ['POST', 'PATCH', 'DELETE'].includes(request.method())) {
+        listingWrites.push(request.method());
+      }
+    };
+    owner.on('request', observeListingWrites);
+    try {
+      await login(secondTab, b);
+      await owner.getByRole('button', { name: 'Lagre utkast' }).click();
+      await owner.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' }).waitFor();
+      assert.deepEqual(listingWrites, []);
+    } finally {
+      owner.off('request', observeListingWrites);
+      await secondTab.close();
+    }
+    await login(owner, a);
+    await owner.goto(app + '/my-listings');
+    await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
     await owner.getByRole('button', { name: 'Actions' }).click();
     const confirmation = owner.waitForEvent('dialog').then(async (dialog) => {
       await dialog.accept();
