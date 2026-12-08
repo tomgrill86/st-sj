@@ -18,18 +18,18 @@ STÆSJ is a Norwegian marketplace for creating, publishing and managing listings
 
 ## Acceptance evidence (2026-12-08)
 
-The verified application snapshot for [issue #2](https://github.com/tomgrill86/st-sj/issues/2) is `116f60772f03dc5a8a8ac93908214d67816d1306` on `migration/remove-base44`. [Supabase validation](https://github.com/tomgrill86/st-sj/actions/runs/47940544471) ran against local Supabase and synthetic data.
+The verified application snapshot for [issue #2](https://github.com/tomgrill86/st-sj/issues/2) is [`0d6efa8dc2ad42a86ca630a03bee935fd0e7ded7`](https://github.com/tomgrill86/st-sj/commit/0d6efa8dc2ad42a86ca630a03bee935fd0e7ded7) on `migration/remove-base44`. [Supabase validation](https://github.com/tomgrill86/st-sj/actions/runs/48045356654) ran against local Supabase and synthetic data.
 
 | Criterion | Passing checks |
 | --- | --- |
 | Auth | Registration, email confirmation, password recovery, sign-in, sign-out and access to My listings. The browser test covers retrying a recovery email request and clearing the local session when a simulated server error interrupts sign-out. [Auth browser test](supabase/integration/auth-browser.test.mjs) |
 | Listings and categories | Create, read, edit, publish, unpublish and delete a listing. Select a category and filter Browse. [Marketplace browser test](supabase/integration/marketplace-browser.test.mjs) |
-| Storage and account isolation | Upload to the private bucket, change image visibility through publishing or removal, and verify isolation after switching accounts in the same browser. [Marketplace browser test](supabase/integration/marketplace-browser.test.mjs) |
-| Account changes during editing | The client stops saves, status changes, deletion and uploads before sending a request if the active session belongs to a different account than the one shown in the UI. [Marketplace client tests](src/lib/supabaseMarketplace.test.js) |
+| Storage and account isolation | Upload to the private bucket and verify image access before publication, after publication and after removal. [Marketplace browser test](supabase/integration/marketplace-browser.test.mjs) |
+| Account changes across tabs | After an account switch in another tab, the original editor rejects saves and uploads, and My listings rejects deletion. Chromium checks that no write request is sent and that the owner can delete the listing after signing in again. Unit tests also cover rejection of status changes. [Marketplace browser test](supabase/integration/marketplace-browser.test.mjs) · [Marketplace client tests](src/lib/supabaseMarketplace.test.js) |
 | Database policies and REST | All 22 database checks and the REST integration test passed for anonymous users, owners and other accounts. [Database tests](supabase/tests/marketplace_rls.test.sql) · [REST test](supabase/integration/marketplace-api.test.mjs) |
-| Branch CI | Node 22 passed type checking, lint, build, 65 tests and audit with zero findings. [Node.js CI](https://github.com/tomgrill86/st-sj/actions/runs/47940544542) |
+| Branch CI | Node 22 passed type checking, lint, build, 65 tests and audit with zero findings. [Node.js CI](https://github.com/tomgrill86/st-sj/actions/runs/48045356577) |
 
-Both browser tests check for unexpected requests to legacy services. Issue #2 remains open for final acceptance. Track MFA, favorites, reviews, messaging and legacy SDK removal separately. Any production rollout or data migration requires owner approval.
+Both browser tests check for unexpected requests to legacy services. The table records passing evidence for each implementation criterion in issue #2 on the branch. Keep issue #2 open for final acceptance. Track MFA, favorites, reviews, messaging and legacy SDK removal separately. Any production rollout or data migration requires owner approval.
 
 Use [README.md](README.md) for Node checks and [supabase/README.md](supabase/README.md) for local integration testing.
 
