@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Search, Plus, MessageCircle, User } from 'lucide-react';
+import { Home, Search, Plus, MessageCircle, User, Package } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { useMarketplace } from '@/lib/marketplaceData';
 import { useQuery } from '@tanstack/react-query';
@@ -66,7 +66,8 @@ export default function BottomNav() {
         </Link>
 
         {legacy && <NavItem to="/messages" icon={MessageCircle} label="Meldinger" active={pathname.startsWith('/messages')} badge={unread} />}
-        <NavItem to={legacy ? "/profile" : isAuthenticated ? "/my-listings" : "/login"} icon={User} label={legacy ? "Profil" : isAuthenticated ? "Mine annonser" : "Logg inn"} active={pathname.startsWith(legacy ? "/profile" : "/my-listings")} />
+        {!legacy && isAuthenticated && <NavItem to="/profile" icon={User} label="Profil" active={pathname === '/profile'} />}
+        <NavItem to={legacy ? "/profile" : isAuthenticated ? "/my-listings" : "/login"} icon={!legacy && isAuthenticated ? Package : User} label={legacy ? "Profil" : isAuthenticated ? "Mine annonser" : "Logg inn"} active={pathname.startsWith(legacy ? "/profile" : "/my-listings")} />
       </div>
     </nav>
   );

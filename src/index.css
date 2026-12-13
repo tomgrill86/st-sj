@@ -6,27 +6,27 @@
 
 @layer base {
   :root {
-    /* Light mode — warm white, soft gray, charcoal text, orange accent */
-    --background: 40 20% 96%;
+    /* Fjord */
+    --background: 0 0% 100%;
     --foreground: 0 0% 11%;
     --card: 0 0% 100%;
     --card-foreground: 0 0% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 11%;
-    --primary: 25 100% 50%;
-    --primary-foreground: 0 0% 5%;
-    --secondary: 40 12% 92%;
+    --primary: 176 100% 17%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 175 30% 93%;
     --secondary-foreground: 0 0% 11%;
-    --muted: 40 10% 90%;
+    --muted: 174 20% 94%;
     --muted-foreground: 60 4% 41%;
-    --accent: 25 100% 50%;
-    --accent-foreground: 0 0% 5%;
+    --accent: 176 100% 17%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 40 10% 86%;
-    --input: 40 10% 86%;
-    --ring: 25 100% 50%;
-    --chart-1: 25 100% 50%;
+    --border: 174 12% 85%;
+    --input: 174 12% 85%;
+    --ring: 176 100% 17%;
+    --chart-1: 176 100% 17%;
     --chart-2: 0 0% 40%;
     --chart-3: 0 0% 60%;
     --chart-4: 30 80% 55%;
@@ -36,50 +36,50 @@
     --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --sidebar-background: 40 20% 96%;
+    --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 0 0% 11%;
-    --sidebar-primary: 25 100% 50%;
-    --sidebar-primary-foreground: 0 0% 5%;
-    --sidebar-accent: 40 12% 92%;
+    --sidebar-primary: 176 100% 17%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 175 30% 93%;
     --sidebar-accent-foreground: 0 0% 11%;
-    --sidebar-border: 40 10% 86%;
-    --sidebar-ring: 25 100% 50%;
+    --sidebar-border: 174 12% 85%;
+    --sidebar-ring: 176 100% 17%;
   }
 
   .dark {
-    /* Dark mode — the primary STÆSJ experience: near-black, off-white, orange accent */
-    --background: 0 0% 5%;
+    /* Natt */
+    --background: 210 8% 9%;
     --foreground: 60 24% 95%;
-    --card: 0 0% 9%;
+    --card: 210 6% 17%;
     --card-foreground: 60 24% 95%;
-    --popover: 0 0% 9%;
+    --popover: 210 6% 17%;
     --popover-foreground: 60 24% 95%;
-    --primary: 25 100% 50%;
+    --primary: 66 100% 50%;
     --primary-foreground: 0 0% 5%;
     --secondary: 0 0% 13%;
     --secondary-foreground: 60 24% 95%;
     --muted: 0 0% 15%;
     --muted-foreground: 60 4% 64%;
-    --accent: 25 100% 50%;
+    --accent: 66 100% 50%;
     --accent-foreground: 0 0% 5%;
     --destructive: 0 62% 48%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 18%;
-    --input: 0 0% 18%;
-    --ring: 25 100% 50%;
-    --chart-1: 25 100% 50%;
+    --border: 210 5% 26%;
+    --input: 210 5% 26%;
+    --ring: 66 100% 50%;
+    --chart-1: 66 100% 50%;
     --chart-2: 60 4% 64%;
     --chart-3: 0 0% 45%;
     --chart-4: 30 80% 55%;
     --chart-5: 60 24% 95%;
     --sidebar-background: 0 0% 7%;
     --sidebar-foreground: 60 24% 95%;
-    --sidebar-primary: 25 100% 50%;
+    --sidebar-primary: 66 100% 50%;
     --sidebar-primary-foreground: 0 0% 5%;
     --sidebar-accent: 0 0% 13%;
     --sidebar-accent-foreground: 60 24% 95%;
-    --sidebar-border: 0 0% 18%;
-    --sidebar-ring: 25 100% 50%;
+    --sidebar-border: 210 5% 26%;
+    --sidebar-ring: 66 100% 50%;
   }
 }
 

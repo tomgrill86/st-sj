@@ -9,7 +9,7 @@ export default function ThemeToggle({ className = '' }) {
       variant="ghost"
       size="icon"
       onClick={toggle}
-      aria-label="Toggle theme"
+      aria-label={theme === 'dark' ? 'Bytt til Fjord' : 'Bytt til Natt'}
       className={className}
     >
       {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}

@@ -55,7 +55,7 @@ export default function ListingCard({ listing, seller: _seller = null }) {
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border/60 bg-card transition-all hover:border-border hover:-translate-y-0.5">
       <Link to={`/listing/${listing.id}`} className="flex flex-1 flex-col">
-        <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+        <div className="relative aspect-square overflow-hidden bg-muted">
           {cover ? (
             <ListingImage
               src={cover}
@@ -76,7 +76,7 @@ export default function ListingCard({ listing, seller: _seller = null }) {
         </div>
 
         <div className="flex flex-1 flex-col p-3">
-          <p className="font-display text-lg font-bold tracking-tight">{formatPrice(listing.price, listing.currency)}</p>
+          <p className="font-display text-lg font-bold tracking-tight dark:text-primary">{formatPrice(listing.price, listing.currency)}</p>
           <h3 className="mt-1 line-clamp-2 text-sm font-medium leading-snug text-foreground/90">{listing.title}</h3>
           <div className="mt-auto flex items-center gap-2 pt-2 text-xs text-muted-foreground">
             {listing.location && (

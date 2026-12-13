@@ -16,6 +16,8 @@ import ListingDetail from '@/pages/ListingDetail';
 import SellerProfile from '@/pages/SellerProfile';
 import Sell from '@/pages/Sell';
 import MyListings from '@/pages/MyListings';
+import Account from '@/pages/Account';
+import { ThemeProvider } from 'next-themes';
 import Profile from '@/pages/Profile';
 import Favorites from '@/pages/Favorites';
 import Messages from '@/pages/Messages';
@@ -94,7 +96,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to={login} replace />} />}>
           <Route path="/sell" element={<Sell />} />
           <Route path="/my-listings" element={<MyListings />} />
-          <Route path="/profile" element={legacyPage(<Profile />)} />
+          <Route path="/profile" element={legacy ? <Profile /> : <Account />} />
           <Route path="/favorites" element={legacyPage(<Favorites />)} />
           <Route path="/messages" element={legacyPage(<Messages />)} />
           <Route path="/admin" element={legacyPage(<Admin />)} />
@@ -117,11 +119,13 @@ function App({ backend, market }) {
     <AuthProvider {...authOptions}>
       <MarketplaceDataProvider value={market}>
         <QueryClientProvider client={queryClientInstance}>
-          <Router>
-            <ScrollToTop />
-            <AuthenticatedApp backend={backend} legacy={market.legacy} />
-          </Router>
-          <Toaster />
+          <ThemeProvider attribute="class" storageKey="staesj-theme" defaultTheme="system">
+            <Router>
+              <ScrollToTop />
+              <AuthenticatedApp backend={backend} legacy={market.legacy} />
+            </Router>
+            <Toaster />
+          </ThemeProvider>
         </QueryClientProvider>
       </MarketplaceDataProvider>
     </AuthProvider>

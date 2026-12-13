@@ -36,19 +36,19 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-6 lg:px-8">
         <Link to="/" className="shrink-0" aria-label="STÆSJ">
           <Logo sizeClass="text-2xl" />
         </Link>
 
         {/* Desktop search */}
-        <form onSubmit={submitSearch} className="relative hidden flex-1 max-w-xl md:block">
+        <form onSubmit={submitSearch} className="relative hidden min-w-0 flex-1 max-w-xl md:block">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Finn stæsj..."
-            className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+            className="h-11 w-full rounded-xl border border-border bg-secondary pl-10 pr-4 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
           />
         </form>
 
@@ -74,7 +74,7 @@ export default function Navbar() {
                 <Link to="/sell"><Plus className="mr-1.5 h-4 w-4" />Selg stæsj</Link>
               </Button>
               {!legacy && <Button asChild variant="ghost" size="sm" className="hidden sm:flex"><Link to="/my-listings">Mine annonser</Link></Button>}
-              {legacy && <Link to="/profile" className="ml-1 hidden sm:block">
+              {isAuthenticated && <Link aria-label="Profil" to="/profile" className="ml-1 hidden sm:block">
                 <Avatar className="h-9 w-9 border border-border">
                   {user?.avatar_url ? <AvatarImage src={user.avatar_url} /> : null}
                   <AvatarFallback className="bg-muted text-xs font-medium">
@@ -118,7 +118,7 @@ export default function Navbar() {
               <Link to="/admin"><Shield className="h-5 w-5" /></Link>
             </Button>
           )}
-          <ThemeToggle className="sm:hidden" />
+          <ThemeToggle className="h-11 w-11 shrink-0" />
         </div>
       </div>
 
@@ -130,7 +130,7 @@ export default function Navbar() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Finn stæsj..."
-            className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-4 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
+            className="h-11 w-full rounded-xl border border-border bg-secondary pl-10 pr-4 text-sm outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/20"
           />
         </form>
       </div>

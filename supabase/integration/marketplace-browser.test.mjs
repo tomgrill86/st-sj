@@ -98,6 +98,23 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const visitor = await newPage('visitor');
     await login(owner, a);
 
+    await owner.emulateMedia({ colorScheme: 'light' });
+    await owner.goto(app + '/profile');
+    await owner.getByRole('button', { name: 'Bytt til Natt' }).click();
+    await owner.reload();
+    await owner.getByLabel('Natt – mørk modus').waitFor();
+    await owner.locator('html.dark').waitFor();
+    assert.ok(await owner.getByLabel('Natt – mørk modus').isChecked());
+    await owner.setViewportSize({ width: 360, height: 800 });
+    await owner.getByLabel('Følg enheten').check();
+    await owner.locator('html.light').waitFor();
+    await owner.emulateMedia({ colorScheme: 'dark' });
+    await owner.locator('html.dark').waitFor();
+    await owner.getByRole('button', { name: 'Bytt til Fjord' }).click();
+    await owner.locator('html.light').waitFor();
+    assert.ok(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await owner.setViewportSize({ width: 1280, height: 720 });
+
     await owner.goto(app + '/sell?edit=');
     await owner.getByRole('alert').filter({ hasText: 'Mangler annonse-ID.' }).waitFor();
     assert.equal(await owner.getByPlaceholder('Hva selger du?').count(), 0);

@@ -138,7 +138,7 @@ export default function ListingDetail() {
           </div>
 
           <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{listing.title}</h1>
-          <p className="mt-3 font-display text-4xl font-semibold tracking-tight">{formatPrice(listing.price, listing.currency)}</p>
+          <p className="mt-3 font-display text-4xl font-semibold tracking-tight dark:text-primary">{formatPrice(listing.price, listing.currency)}</p>
 
           {listing.location && (
             <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
