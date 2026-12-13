@@ -32,6 +32,12 @@ export default function ListingDetail() {
     queryFn: () => base44.entities.User.get(sellerId),
     enabled: market.legacy && !!sellerId,
   });
+  const { data: publicSeller } = useQuery({
+    queryKey: ['public-seller-profile', sellerId],
+    queryFn: () => market.sellerProfile(sellerId),
+    enabled: !market.legacy && !!sellerId && listing?.status === 'published',
+    retry: false,
+  });
 
   // Is this listing viewable by the current user?
   const isOwner = listing && user && ((market.legacy ? listing.created_by_id : listing.seller_id) === user.id);
@@ -177,6 +183,13 @@ export default function ListingDetail() {
           </div>
 
           {/* Seller card */}
+          {!market.legacy && listing.status === 'published' && publicSeller && (
+            <Link to={`/seller/${publicSeller.id}`}
+              className="mt-8 block rounded-2xl border border-border/60 bg-card p-4 transition hover:border-border hover:bg-muted/30">
+              <span className="block text-sm text-muted-foreground">Selgerprofil</span>
+              <span className="block break-words font-medium">{publicSeller.display_name}</span>
+            </Link>
+          )}
           {seller && (
             <Link to={`/seller/${seller.id}`} className="mt-8 flex items-center gap-4 rounded-2xl border border-border/60 bg-card p-4 transition hover:border-border hover:bg-muted/30">
               <Avatar className="h-12 w-12 border border-border">

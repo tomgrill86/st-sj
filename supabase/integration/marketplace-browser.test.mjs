@@ -306,6 +306,14 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('button', { name: 'Actions' }).click();
     await owner.getByRole('button', { name: 'Publiser', exact: true }).click();
     await owner.getByText('Aktiv', { exact: true }).waitFor();
+
+    await visitor.goto(app + detail);
+    const sellerLink = visitor.getByRole('link', { name: 'Selgerprofil ' + updatedPublicName, exact: true });
+    await sellerLink.click();
+    await visitor.waitForURL(app + '/seller/' + a.id);
+    await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
+    assert.equal(await visitor.getByText(updatedPrivateName, { exact: true }).count(), 0);
+
     await visitor.route(listingRequests, temporarilyUnavailable);
     await visitor.goto(app + '/');
     await visitor.getByRole('alert').filter({ hasText: 'Kunne ikke hente annonsene på forsiden.' }).waitFor();
