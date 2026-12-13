@@ -69,6 +69,26 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return path.split('/').map(encodeURIComponent).join('/');
   }
 
+  async function profileSession(userId) {
+    const session = await getSession();
+    if (!session?.user?.id || !session.access_token || !userId) {
+      throw new Error('Logg inn for å bruke profilen.');
+    }
+    ensureEditorAccount(session, userId);
+    return session;
+  }
+
+  async function saveProfileName(table, userId, name) {
+    const displayName = name.trim();
+    const length = Array.from(displayName).length;
+    if (length < 1 || length > 80) throw new Error('Bruk et navn på 1–80 tegn.');
+    const session = await profileSession(userId);
+    const [row] = await rest(table, { select: 'id,display_name' }, 'POST',
+      { display_name: displayName }, session.access_token, 'resolution=merge-duplicates,return=representation');
+    if (!row) throw new Error('Kunne ikke lagre profilen.');
+    return row;
+  }
+
   return {
     legacy: false,
     categories: () => rest('categories', { order: 'sort_order,name', limit: '200' }),
@@ -77,20 +97,13 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       const [row] = await rest('seller_profiles', { select: 'id,display_name', id: 'eq.' + id }, 'GET', undefined, anonKey);
       return row ?? null;
     },
-    async saveSellerName(expectedSellerId, name) {
-      const displayName = name.trim();
-      const length = Array.from(displayName).length;
-      if (length < 1 || length > 80) throw new Error('Bruk et selgernavn på 1–80 tegn.');
-      const session = await getSession();
-      if (!session?.user?.id || !session.access_token || !expectedSellerId) {
-        throw new Error('Logg inn for å oppdatere selgerprofilen.');
-      }
-      ensureEditorAccount(session, expectedSellerId);
-      const [row] = await rest('seller_profiles', { select: 'id,display_name' }, 'POST',
-        { display_name: displayName }, session.access_token, 'resolution=merge-duplicates,return=representation');
-      if (!row) throw new Error('Kunne ikke lagre selgerprofilen.');
-      return row;
+    saveSellerName: (userId, name) => saveProfileName('seller_profiles', userId, name),
+    async privateProfile(userId) {
+      const session = await profileSession(userId);
+      const [row] = await rest('profiles', { select: 'id,display_name', id: 'eq.' + userId }, 'GET', undefined, session.access_token);
+      return row ?? null;
     },
+    savePrivateName: (userId, name) => saveProfileName('profiles', userId, name),
     async published(limit) {
       return (await rest('listings', {
         select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),

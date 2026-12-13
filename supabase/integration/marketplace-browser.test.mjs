@@ -100,7 +100,11 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     const privateName = 'Privat syntetisk navn';
     const publicName = 'Offentlig syntetisk selger';
-    await admin('/rest/v1/profiles', 'POST', { id: a.id, display_name: privateName });
+    await owner.goto(app + '/profile');
+    const privateNameInput = owner.locator('#private-name:enabled');
+    await privateNameInput.fill(privateName);
+    await owner.getByRole('button', { name: 'Lagre privat navn' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Privat profilnavn er lagret.' }).waitFor();
     await visitor.goto(app + '/seller/' + a.id);
     await visitor.getByRole('heading', { name: 'Selgerprofilen er ikke tilgjengelig' }).waitFor();
     assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
@@ -112,8 +116,20 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.reload();
     await visitor.getByRole('heading', { name: publicName, exact: true }).waitFor();
     assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
+    await owner.reload();
+    await privateNameInput.waitFor();
+    assert.equal(await privateNameInput.inputValue(), privateName);
+    const updatedPrivateName = privateName + ' oppdatert';
+    await privateNameInput.fill(updatedPrivateName);
+    await owner.getByRole('button', { name: 'Lagre privat navn' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Privat profilnavn er lagret.' }).waitFor();
+    await visitor.reload();
+    await visitor.getByRole('heading', { name: publicName, exact: true }).waitFor();
+    assert.equal(await visitor.getByText(updatedPrivateName, { exact: true }).count(), 0);
     const updatedPublicName = publicName + ' oppdatert';
     await owner.reload();
+    await privateNameInput.waitFor();
+    assert.equal(await privateNameInput.inputValue(), updatedPrivateName);
     await sellerName.fill(updatedPublicName);
     await owner.getByRole('button', { name: 'Lagre offentlig navn' }).click();
     await owner.getByRole('status').filter({ hasText: 'Offentlig selgernavn er lagret.' }).waitFor();
@@ -512,6 +528,9 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.waitForURL(app + '/');
     await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(owner, b);
+    await owner.goto(app + '/profile');
+    await privateNameInput.waitFor();
+    assert.equal(await privateNameInput.inputValue(), '');
     await owner.goto(app + '/my-listings');
     await owner.getByText("You haven't listed anything yet").waitFor();
     await owner.goto(app + detail);

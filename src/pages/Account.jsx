@@ -7,16 +7,23 @@ import { useAuth } from '@/lib/AuthContext';
 import { useMarketplace } from '@/lib/marketplaceData';
 import { useTheme } from '@/lib/useTheme';
 
-function SellerNameForm({ userId }) {
+function ProfileNameForm({ userId, isPublic = false }) {
   const market = useMarketplace();
   const client = useQueryClient();
   const [name, setName] = useState(null);
-  const queryKey = ['public-seller-profile', userId];
-  const profile = useQuery({ queryKey, queryFn: () => market.sellerProfile(userId), retry: false });
+  const fieldId = isPublic ? 'seller-name' : 'private-name';
+  const queryKey = [isPublic ? 'public-seller-profile' : 'private-profile', userId];
+  const profile = useQuery({
+    queryKey,
+    queryFn: () => isPublic ? market.sellerProfile(userId) : market.privateProfile(userId),
+    retry: false,
+    gcTime: isPublic ? undefined : 0,
+  });
   const save = useMutation({
-    mutationFn: (value) => market.saveSellerName(userId, value),
-    onSuccess: (seller) => {
-      client.setQueryData(queryKey, seller);
+    mutationFn: (value) => isPublic ? market.saveSellerName(userId, value) : market.savePrivateName(userId, value),
+    gcTime: isPublic ? undefined : 0,
+    onSuccess: (savedProfile) => {
+      client.setQueryData(queryKey, savedProfile);
       setName(null);
     },
   });
@@ -27,21 +34,25 @@ function SellerNameForm({ userId }) {
       event.preventDefault();
       if (!save.isPending && !profile.isPending && !profile.isError) save.mutate(displayName);
     }}>
-      <label htmlFor="seller-name" className="block font-semibold">Offentlig selgernavn</label>
-      <p id="seller-name-help" className="text-sm text-muted-foreground">Alle kan se dette navnet på selgersiden når du lagrer det.</p>
+      <label htmlFor={fieldId} className="block font-semibold">{isPublic ? 'Offentlig selgernavn' : 'Privat profilnavn'}</label>
+      <p id={fieldId + '-help'} className="text-sm text-muted-foreground">
+        {isPublic ? 'Alle kan se dette navnet på selgersiden når du lagrer det.' : 'Profilnavnet er bare synlig for deg.'}
+      </p>
       {profile.isError && (
         <div className="space-y-2">
-          <p role="alert">Kunne ikke hente selgerprofilen.</p>
+          <p role="alert">{isPublic ? 'Kunne ikke hente selgerprofilen.' : 'Kunne ikke hente den private profilen.'}</p>
           <Button type="button" variant="outline" disabled={profile.isFetching} onClick={() => profile.refetch()}>Prøv igjen</Button>
         </div>
       )}
-      <input id="seller-name" aria-describedby="seller-name-help" required
+      <input id={fieldId} aria-describedby={fieldId + '-help'} required
         className="w-full rounded-md border bg-background px-3 py-2"
-        value={displayName} disabled={profile.isPending || profile.isError || save.isPending}
+        value={profile.isError ? '' : displayName} disabled={profile.isPending || profile.isError || save.isPending}
         onChange={(event) => { setName(event.target.value); save.reset(); }} />
-      <Button type="submit" disabled={profile.isPending || profile.isError || save.isPending}>Lagre offentlig navn</Button>
+      <Button type="submit" disabled={profile.isPending || profile.isError || save.isPending}>
+        {isPublic ? 'Lagre offentlig navn' : 'Lagre privat navn'}
+      </Button>
       {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
-      {save.isSuccess && <p role="status">Offentlig selgernavn er lagret.</p>}
+      {save.isSuccess && <p role="status">{isPublic ? 'Offentlig selgernavn er lagret.' : 'Privat profilnavn er lagret.'}</p>}
     </form>
   );
 }
@@ -55,7 +66,8 @@ export default function Account() {
       <Link to="/my-listings" className="flex items-center justify-between rounded-xl border bg-card p-4 font-medium">
         Mine annonser <ChevronRight aria-hidden="true" />
       </Link>
-      {user?.id && <SellerNameForm key={user.id} userId={user.id} />}
+      {user?.id && <ProfileNameForm key={user.id + '-private'} userId={user.id} />}
+      {user?.id && <ProfileNameForm key={user.id + '-public'} userId={user.id} isPublic />}
       <fieldset className="rounded-xl border bg-card px-4 pb-3">
         <legend className="px-1 font-semibold">Utseende</legend>
         {[
