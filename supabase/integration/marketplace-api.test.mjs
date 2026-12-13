@@ -105,6 +105,29 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
   const anonymousProfile = await request(readProfile(a.id));
   assert.ok([401, 403].includes(anonymousProfile.status), 'Anonymous cannot access private profiles');
 
+  const publicProfiles = rest('seller_profiles', {});
+  const publicSeller = rest('seller_profiles', { id: 'eq.' + a.id });
+  assert.deepEqual(expectStatus(await request(publicSeller), 200,
+    'A private profile does not create a public seller profile'), []);
+
+  const publishedName = { id: a.id, display_name: 'Offentlig testselger' };
+  assert.deepEqual(expectStatus(await request(publicProfiles, {
+    token: a.token, method: 'POST', body: { display_name: publishedName.display_name },
+  }), 201, 'A explicitly publishes an own seller name'), [publishedName]);
+  for (const identity of [{}, { token: b.token }]) {
+    assert.deepEqual(expectStatus(await request(publicSeller, identity), 200,
+      'The public REST response contains only seller ID and public name'), [publishedName]);
+  }
+
+  const updatedName = { ...publishedName, display_name: 'Oppdatert testselger' };
+  assert.deepEqual(expectStatus(await request(publicSeller, {
+    token: a.token, method: 'PATCH', body: { display_name: updatedName.display_name },
+  }), 200, 'A can edit an own public seller name'), [updatedName]);
+  assert.deepEqual(expectStatus(await request(publicSeller), 200,
+    'Anonymous readers see the updated public seller name'), [updatedName]);
+  assert.deepEqual(expectStatus(await request(readProfile(a.id), { token: a.token }), 200,
+    'Publishing and editing the seller name leave the private name intact'), [{ id: a.id, display_name: 'Test A' }]);
+
   for (const [owner, other] of [[a, b], [b, a]]) {
     const path = readListing(owner.draft.id);
     const otherIdentity = { token: other.token };
