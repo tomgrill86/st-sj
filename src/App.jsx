@@ -14,6 +14,7 @@ import Home from '@/pages/Home';
 import Browse from '@/pages/Browse';
 import ListingDetail from '@/pages/ListingDetail';
 import SellerProfile from '@/pages/SellerProfile';
+import PublicSellerProfile from '@/pages/PublicSellerProfile';
 import Sell from '@/pages/Sell';
 import MyListings from '@/pages/MyListings';
 import Account from '@/pages/Account';
@@ -91,7 +92,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
         <Route path="/" element={<Home />} />
         <Route path="/browse" element={<Browse />} />
         <Route path="/listing/:id" element={<ListingDetail />} />
-        <Route path="/seller/:id" element={legacyPage(<SellerProfile />)} />
+        <Route path="/seller/:id" element={legacy ? <SellerProfile /> : <PublicSellerProfile />} />
 
         <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to={login} replace />} />}>
           <Route path="/sell" element={<Sell />} />

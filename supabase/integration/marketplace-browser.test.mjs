@@ -98,6 +98,17 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     const visitor = await newPage('visitor');
     await login(owner, a);
 
+    const privateName = 'Privat syntetisk navn';
+    const publicName = 'Offentlig syntetisk selger';
+    await admin('/rest/v1/profiles', 'POST', { id: a.id, display_name: privateName });
+    await visitor.goto(app + '/seller/' + a.id);
+    await visitor.getByRole('heading', { name: 'Selgerprofilen er ikke tilgjengelig' }).waitFor();
+    assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
+    await admin('/rest/v1/seller_profiles', 'POST', { id: a.id, display_name: publicName });
+    await visitor.reload();
+    await visitor.getByRole('heading', { name: publicName, exact: true }).waitFor();
+    assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
+
     await owner.emulateMedia({ colorScheme: 'light' });
     await owner.goto(app + '/profile');
     await owner.getByRole('button', { name: 'Bytt til Natt' }).click();

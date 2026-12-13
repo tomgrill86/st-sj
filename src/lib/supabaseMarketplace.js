@@ -1,5 +1,5 @@
 const bucket = 'listing-images';
-const listingIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const imageExtensions = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
@@ -53,7 +53,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     const creating = method === 'POST';
     if (!creating) {
       if (typeof id !== 'string' || !id.trim()) throw new Error('Mangler annonse-ID.');
-      if (!listingIdPattern.test(id)) throw new Error('Ugyldig annonse-ID.');
+      if (!uuidPattern.test(id)) throw new Error('Ugyldig annonse-ID.');
     }
     const session = await getSession();
     if (!session?.user?.id || !session.access_token) throw new Error('Logg inn for å endre annonser.');
@@ -72,6 +72,11 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
   return {
     legacy: false,
     categories: () => rest('categories', { order: 'sort_order,name', limit: '200' }),
+    async sellerProfile(id) {
+      if (typeof id !== 'string' || !uuidPattern.test(id)) return null;
+      const [row] = await rest('seller_profiles', { select: 'id,display_name', id: 'eq.' + id }, 'GET', undefined, anonKey);
+      return row ?? null;
+    },
     async published(limit) {
       return (await rest('listings', {
         select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),
@@ -87,7 +92,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       }, 'GET', undefined, session.access_token)).map(listing);
     },
     async listing(id) {
-      if (typeof id !== 'string' || !listingIdPattern.test(id)) return null;
+      if (typeof id !== 'string' || !uuidPattern.test(id)) return null;
       const [row] = await rest('listings', { select: fields, id: 'eq.' + id });
       return row ? listing(row) : null;
     },
