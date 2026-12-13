@@ -48,3 +48,8 @@ bildet tilhører brukeren eller en publisert annonse. Bilder som er lastet opp
 uten å bli knyttet til en annonse, blir værende private.
 Nettlesertesten bekrefter at et bilde som fjernes fra en publisert annonse,
 mister offentlig tilgang, mens annonsens forsidebilde fortsatt kan lastes ned.
+
+Selgeravatarer lastes opp til den private bucketen `seller-avatars`, under
+eierens Auth-ID. Bucketen tar JPG, PNG og WebP på opptil 2 MiB.
+REST-testen verifiserer at eieren kan laste opp og lese bildet, og at andre
+kontoer og anonyme besøkende ikke får lese det.

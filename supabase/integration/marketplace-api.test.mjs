@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const api = 'http://127.0.0.1:54321';
 const anonKey = process.env.SUPABASE_ANON_KEY;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC', 'base64');
 
 async function request(path, { key = anonKey, token = key, method = 'GET', body } = {}) {
   const response = await fetch(new URL(path, api), {
@@ -39,7 +40,13 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
   const fixture = (path, options = {}) => request(path, { ...options, key: serviceRoleKey });
   const fixtureUsers = [];
   let categoryId;
+  let avatarPath;
   t.after(async () => {
+    if (avatarPath) {
+      expectStatus(await fixture('/storage/v1/object/seller-avatars', {
+        method: 'DELETE', body: { prefixes: [avatarPath] },
+      }), 200, 'Delete synthetic avatar before deleting its owner');
+    }
     const deletes = fixtureUsers.map((id) =>
       fixture('/auth/v1/admin/users/' + id, { method: 'DELETE' }).then((response) => {
         expectStatus(response, 200, 'Delete synthetic Auth user and owned rows');
@@ -72,6 +79,28 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
 
   const [a, b] = await Promise.all([createUser(), createUser()]);
   assert.notEqual(a.id, b.id);
+  avatarPath = a.id + '/' + randomUUID() + '.png';
+  const avatarRequest = (token = anonKey, upload = false) => fetch(
+    api + '/storage/v1/object/' + (upload ? '' : 'authenticated/') + 'seller-avatars/' + avatarPath,
+    {
+      method: upload ? 'POST' : 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      headers: { apikey: anonKey, Authorization: 'Bearer ' + token, ...(upload && { 'Content-Type': 'image/png' }) },
+      body: upload ? avatarPng : undefined,
+    },
+  );
+  assert.ok([400, 401, 403].includes((await avatarRequest(b.token, true)).status),
+    'B cannot upload to A avatar folder');
+  assert.ok((await avatarRequest(a.token, true)).ok, 'A can upload an avatar to their own folder');
+  const ownerAvatar = await avatarRequest(a.token);
+  assert.equal(ownerAvatar.status, 200, 'A can read their uploaded avatar');
+  assert.deepEqual(Buffer.from(await ownerAvatar.arrayBuffer()), avatarPng);
+  for (const token of [anonKey, b.token]) {
+    assert.ok([400, 401, 403, 404].includes((await avatarRequest(token)).status),
+      'Visitors and other accounts cannot read an unpublished avatar');
+  }
+
   const [category] = expectStatus(await fixture(rest('categories', { select: 'id,name' }), {
     method: 'POST', body: { name: 'Syntetisk kategori', slug: 'test-' + randomUUID() },
   }), 201, 'Create synthetic category');
