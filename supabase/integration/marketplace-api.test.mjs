@@ -139,13 +139,13 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
   assert.deepEqual(expectStatus(await request(publicSeller), 200,
     'A private profile does not create a public seller profile'), []);
 
-  const publishedName = { id: a.id, display_name: 'Offentlig testselger' };
+  const publishedName = { id: a.id, display_name: 'Offentlig testselger', avatar_path: null };
   assert.deepEqual(expectStatus(await request(publicProfiles, {
     token: a.token, method: 'POST', body: { display_name: publishedName.display_name },
   }), 201, 'A explicitly publishes an own seller name'), [publishedName]);
   for (const identity of [{}, { token: b.token }]) {
     assert.deepEqual(expectStatus(await request(publicSeller, identity), 200,
-      'The public REST response contains only seller ID and public name'), [publishedName]);
+      'The public REST response contains only public seller fields'), [publishedName]);
   }
 
   const updatedName = { ...publishedName, display_name: 'Oppdatert testselger' };
@@ -156,6 +156,28 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
     'Anonymous readers see the updated public seller name'), [updatedName]);
   assert.deepEqual(expectStatus(await request(readProfile(a.id), { token: a.token }), 200,
     'Publishing and editing the seller name leave the private name intact'), [{ id: a.id, display_name: 'Test A' }]);
+
+  const selectAvatar = (path) => request(publicSeller, {
+    token: a.token, method: 'PATCH', body: { avatar_path: path },
+  });
+  expectStatus(await selectAvatar(a.id + '/' + randomUUID() + '.png'), 400,
+    'A cannot select a file that has not been uploaded');
+  assert.deepEqual(expectStatus(await selectAvatar(avatarPath), 200, 'A selects their uploaded avatar'),
+    [{ ...updatedName, avatar_path: avatarPath }]);
+  assert.deepEqual(expectStatus(await request(publicSeller), 200, 'The public profile exposes the selected avatar'),
+    [{ ...updatedName, avatar_path: avatarPath }]);
+  for (const token of [anonKey, b.token]) {
+    const selectedAvatar = await avatarRequest(token);
+    assert.equal(selectedAvatar.status, 200, 'A selected avatar is publicly readable');
+    assert.deepEqual(Buffer.from(await selectedAvatar.arrayBuffer()), avatarPng);
+  }
+  assert.deepEqual(expectStatus(await selectAvatar(null), 200, 'A removes the avatar from their public profile'),
+    [updatedName]);
+  for (const token of [anonKey, b.token]) {
+    assert.ok([400, 401, 403, 404].includes((await avatarRequest(token)).status),
+      'Removing the avatar reference restores owner-only reads');
+  }
+  assert.equal((await avatarRequest(a.token)).status, 200, 'The owner can still read the unlinked avatar');
 
   for (const [owner, other] of [[a, b], [b, a]]) {
     const path = readListing(owner.draft.id);

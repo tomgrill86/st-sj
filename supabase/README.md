@@ -51,5 +51,6 @@ mister offentlig tilgang, mens annonsens forsidebilde fortsatt kan lastes ned.
 
 Selgeravatarer lastes opp til den private bucketen `seller-avatars`, under
 eierens Auth-ID. Bucketen tar JPG, PNG og WebP på opptil 2 MiB.
-REST-testen verifiserer at eieren kan laste opp og lese bildet, og at andre
-kontoer og anonyme besøkende ikke får lese det.
+Bare eieren kan lese et bilde som ikke er valgt på en offentlig selgerprofil.
+REST-testen verifiserer lesetilgang før bildet velges, mens det er valgt,
+og etter at eieren fjerner koblingen.

@@ -31,7 +31,7 @@ The verified application snapshot for [issue #2](https://github.com/tomgrill86/s
 
 Both browser tests check for unexpected requests to legacy services. The owner accepted and closed issue #2. Preserve its coverage. [Issue #3](https://github.com/tomgrill86/st-sj/issues/3) governs the remaining migration. Payment and commission are outside its scope.
 
-Use `public.profiles` for owner-only profile data and `public.seller_profiles` for fields a seller explicitly publishes. The public table currently contains the account ID and public display name. Keep email, roles and private settings out of this table. Run `supabase test db` against the local stack to check the separation and owner permissions.
+Use `public.profiles` for owner-only profile data and `public.seller_profiles` for fields a seller explicitly publishes. The public table contains the account ID, public display name and optional path to the selected avatar. Keep email, roles and private settings out of this table. Run `supabase test db` against the local stack to check the separation and owner permissions.
 
 Use [README.md](README.md) for Node checks and [supabase/README.md](supabase/README.md) for local integration testing.
 
