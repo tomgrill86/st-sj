@@ -42,9 +42,9 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return response;
   }
 
-  async function rest(table, params, method = 'GET', json = undefined, accessToken = undefined) {
+  async function rest(table, params, method = 'GET', json = undefined, accessToken = undefined, prefer = 'return=representation') {
     const response = await request('/rest/v1/' + table + '?' + new URLSearchParams(params), {
-      method, json, accessToken, headers: { Prefer: 'return=representation' },
+      method, json, accessToken, headers: { Prefer: prefer },
     });
     return response.json();
   }
@@ -76,6 +76,20 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       if (typeof id !== 'string' || !uuidPattern.test(id)) return null;
       const [row] = await rest('seller_profiles', { select: 'id,display_name', id: 'eq.' + id }, 'GET', undefined, anonKey);
       return row ?? null;
+    },
+    async saveSellerName(expectedSellerId, name) {
+      const displayName = name.trim();
+      const length = Array.from(displayName).length;
+      if (length < 1 || length > 80) throw new Error('Bruk et selgernavn på 1–80 tegn.');
+      const session = await getSession();
+      if (!session?.user?.id || !session.access_token || !expectedSellerId) {
+        throw new Error('Logg inn for å oppdatere selgerprofilen.');
+      }
+      ensureEditorAccount(session, expectedSellerId);
+      const [row] = await rest('seller_profiles', { select: 'id,display_name' }, 'POST',
+        { display_name: displayName }, session.access_token, 'resolution=merge-duplicates,return=representation');
+      if (!row) throw new Error('Kunne ikke lagre selgerprofilen.');
+      return row;
     },
     async published(limit) {
       return (await rest('listings', {

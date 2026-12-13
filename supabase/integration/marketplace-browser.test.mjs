@@ -104,10 +104,21 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.goto(app + '/seller/' + a.id);
     await visitor.getByRole('heading', { name: 'Selgerprofilen er ikke tilgjengelig' }).waitFor();
     assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
-    await admin('/rest/v1/seller_profiles', 'POST', { id: a.id, display_name: publicName });
+    await owner.goto(app + '/profile');
+    const sellerName = owner.getByLabel('Offentlig selgernavn', { exact: true });
+    await sellerName.fill(publicName);
+    await owner.getByRole('button', { name: 'Lagre offentlig navn' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Offentlig selgernavn er lagret.' }).waitFor();
     await visitor.reload();
     await visitor.getByRole('heading', { name: publicName, exact: true }).waitFor();
     assert.equal(await visitor.getByText(privateName, { exact: true }).count(), 0);
+    const updatedPublicName = publicName + ' oppdatert';
+    await owner.reload();
+    await sellerName.fill(updatedPublicName);
+    await owner.getByRole('button', { name: 'Lagre offentlig navn' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Offentlig selgernavn er lagret.' }).waitFor();
+    await visitor.reload();
+    await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
 
     await owner.emulateMedia({ colorScheme: 'light' });
     await owner.goto(app + '/profile');
