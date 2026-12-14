@@ -54,3 +54,8 @@ eierens Auth-ID. Bucketen tar JPG, PNG og WebP på opptil 2 MiB.
 Bare eieren kan lese et bilde som ikke er valgt på en offentlig selgerprofil.
 REST-testen verifiserer lesetilgang før bildet velges, mens det er valgt,
 og etter at eieren fjerner koblingen.
+
+`public.favorites` knytter innloggede brukere til publiserte annonser.
+Auth setter eieren, og hver bruker kan bare lese og slette egne favoritter.
+`supabase test db` dekker oppretting, listing, sletting, duplikater og tilgang
+som anonym og som en annen syntetisk konto.
