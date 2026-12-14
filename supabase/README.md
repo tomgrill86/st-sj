@@ -59,3 +59,10 @@ og etter at eieren fjerner koblingen.
 Auth setter eieren, og hver bruker kan bare lese og slette egne favoritter.
 `supabase test db` dekker oppretting, listing, sletting, duplikater og tilgang
 som anonym og som en annen syntetisk konto.
+
+`public.conversations` lagrer deltakerne i en samtale om en annonse.
+Supabase Auth setter kjøperens ID, og RLS krever at mottakeren er selgeren
+av den publiserte annonsen. Bare de to deltakerne kan lese samtalen.
+`supabase test db` verifiserer disse reglene med syntetiske kontoer.
+Tabellen lagrer samtalemetadata. Meldingsinnhold og integrasjon med E2EE-modulen
+inngår i senere steg.
