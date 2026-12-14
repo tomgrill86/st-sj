@@ -353,14 +353,18 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
 
     // Sign in to both accounts in the same browser context and revisit the listing.
     await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
+    await other.waitForURL(app + '/');
     await other.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(other, a);
+    await other.waitForURL(app + '/');
     await other.goto(app + detail);
     await saveFavorite.and(other.locator(':enabled')).waitFor();
     assert.equal(await removeFavorite.count(), 0);
     await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
+    await other.waitForURL(app + '/');
     await other.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(other, b);
+    await other.waitForURL(app + '/');
     await other.goto(app + detail);
     await removeFavorite.click();
     await saveFavorite.and(other.locator(':enabled')).waitFor();
