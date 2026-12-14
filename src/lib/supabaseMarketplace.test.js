@@ -199,3 +199,45 @@ test('stops canceled image downloads before starting a Storage request', async (
   await assert.rejects(download, { name: 'AbortError' });
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('favorites require the current account and valid listing IDs before making requests', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([]));
+  const otherId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const market = createMarket({ user: { id }, access_token: 'owner-session' });
+
+  await assert.rejects(createMarket().favorites(id), /Logg inn/);
+  await assert.rejects(createMarket().addFavorite(id, otherId), /Logg inn/);
+  await assert.rejects(createMarket().removeFavorite(id, otherId), /Logg inn/);
+  await assert.rejects(market.favorites(otherId), /Kontoen har endret seg/);
+  await assert.rejects(market.addFavorite(otherId, id), /Kontoen har endret seg/);
+  await assert.rejects(market.removeFavorite(otherId, id), /Kontoen har endret seg/);
+  await assert.rejects(market.addFavorite(id, ''), /Ugyldig annonse-ID/);
+  await assert.rejects(market.removeFavorite(id, undefined), /Ugyldig annonse-ID/);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('favorites use the owner token and only send the listing ID on creation', async (t) => {
+  const listingId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const rows = [{ listing_id: listingId, created_at: '2026-12-14T00:00:00Z' }];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(rows));
+  const market = createMarket({ user: { id }, access_token: 'owner-session' });
+
+  assert.deepEqual(await market.favorites(id), rows);
+  await market.addFavorite(id, listingId);
+  await market.removeFavorite(id, listingId);
+
+  const [read, add, remove] = fetch.mock.calls.map(({ arguments: [url, options] }) => {
+    const endpoint = new URL(url);
+    assert.equal(endpoint.pathname, '/rest/v1/favorites');
+    assert.equal(options.headers.Authorization, 'Bearer owner-session');
+    return { params: endpoint.searchParams, options };
+  });
+  assert.equal(read.options.method, 'GET');
+  assert.equal(read.params.get('user_id'), 'eq.' + id);
+  assert.equal(add.options.method, 'POST');
+  assert.deepEqual(JSON.parse(add.options.body), { listing_id: listingId });
+  assert.equal(add.params.get('on_conflict'), 'user_id,listing_id');
+  assert.equal(remove.options.method, 'DELETE');
+  assert.equal(remove.params.get('user_id'), 'eq.' + id);
+  assert.equal(remove.params.get('listing_id'), 'eq.' + listingId);
+});

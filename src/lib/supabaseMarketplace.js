@@ -80,6 +80,29 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return session;
   }
 
+  async function favoritesSession(userId) {
+    const session = await getSession();
+    if (!session?.user?.id || !session.access_token || !userId) {
+      throw new Error('Logg inn for å bruke favoritter.');
+    }
+    ensureEditorAccount(session, userId);
+    return session;
+  }
+
+  async function changeFavorite(userId, listingId, method) {
+    if (typeof listingId !== 'string' || !uuidPattern.test(listingId)) {
+      throw new Error('Ugyldig annonse-ID.');
+    }
+    const session = await favoritesSession(userId);
+    if (method === 'POST') {
+      await rest('favorites', { select: 'listing_id', on_conflict: 'user_id,listing_id' },
+        'POST', { listing_id: listingId }, session.access_token, 'resolution=ignore-duplicates,return=representation');
+    } else {
+      await rest('favorites', { select: 'listing_id', user_id: 'eq.' + userId, listing_id: 'eq.' + listingId },
+        'DELETE', undefined, session.access_token);
+    }
+  }
+
   async function saveProfileName(table, userId, name) {
     const displayName = name.trim();
     const length = Array.from(displayName).length;
@@ -131,6 +154,14 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
         select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),
       })).map(listing);
     },
+    async favorites(userId) {
+      const session = await favoritesSession(userId);
+      return rest('favorites', {
+        select: 'listing_id,created_at', user_id: 'eq.' + userId, order: 'created_at.desc,listing_id',
+      }, 'GET', undefined, session.access_token);
+    },
+    addFavorite: (userId, listingId) => changeFavorite(userId, listingId, 'POST'),
+    removeFavorite: (userId, listingId) => changeFavorite(userId, listingId, 'DELETE'),
     async owned(userId) {
       const session = await getSession();
       if (!session?.user?.id || session.user.id !== userId || !session.access_token) {

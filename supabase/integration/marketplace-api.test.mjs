@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { createSupabaseMarketplace } from '../../src/lib/supabaseMarketplace.js';
 
 const api = 'http://127.0.0.1:54321';
 const anonKey = process.env.SUPABASE_ANON_KEY;
@@ -195,6 +196,31 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
     assert.deepEqual(expectStatus(await request(path), 200, 'Anonymous can read a published listing'), [published]);
     assert.deepEqual(expectStatus(await request(path, otherIdentity), 200,
       'Another user can read a published listing'), [published]);
+
+    if (owner === a) {
+      const marketFor = (user) => createSupabaseMarketplace(api, anonKey, async () => ({
+        user: { id: user.id }, access_token: user.token,
+      }));
+      const aMarket = marketFor(a);
+      const bMarket = marketFor(b);
+      await aMarket.addFavorite(a.id, published.id);
+      await aMarket.addFavorite(a.id, published.id);
+      const favoriteIds = async (market, user) => (await market.favorites(user.id)).map((row) => row.listing_id);
+      assert.deepEqual(await favoriteIds(aMarket, a), [published.id], 'Duplicate saves leave one favorite');
+      assert.deepEqual(await favoriteIds(bMarket, b), [], 'B cannot read A favorites');
+      await bMarket.removeFavorite(b.id, published.id);
+      assert.deepEqual(await favoriteIds(aMarket, a), [published.id], 'B cannot remove A favorite');
+      await bMarket.addFavorite(b.id, published.id);
+      await aMarket.removeFavorite(a.id, published.id);
+      assert.deepEqual(await favoriteIds(aMarket, a), [], 'A can remove their own favorite');
+      assert.deepEqual(await favoriteIds(bMarket, b), [published.id], 'B can save the same listing independently');
+      await bMarket.removeFavorite(b.id, published.id);
+
+      for (const options of [{}, { method: 'POST', body: { listing_id: published.id } }]) {
+        const response = await request(rest('favorites', {}), options);
+        assert.ok([401, 403].includes(response.status), 'Anonymous clients cannot read or create favorites');
+      }
+    }
 
     assert.deepEqual(expectStatus(await request(path, {
       ...otherIdentity, method: 'PATCH', body: { title: 'Endring fra annen bruker' },
