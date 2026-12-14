@@ -50,6 +50,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
   await awaitApp();
   const users = [];
   const imagePaths = new Set();
+  const avatarPaths = new Set();
   let category;
   const outside = new Set();
   const browserErrors = [];
@@ -83,6 +84,10 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       const prefix = '/storage/v1/object/listing-images/';
       if (response.request().method() === 'POST' && response.ok() && path.startsWith(prefix)) {
         imagePaths.add(decodeURIComponent(path.slice(prefix.length)));
+      }
+      const avatarPrefix = '/storage/v1/object/seller-avatars/';
+      if (response.request().method() === 'POST' && response.ok() && path.startsWith(avatarPrefix)) {
+        avatarPaths.add(decodeURIComponent(path.slice(avatarPrefix.length)));
       }
     });
     return page;
@@ -135,6 +140,23 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('status').filter({ hasText: 'Offentlig selgernavn er lagret.' }).waitFor();
     await visitor.reload();
     await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
+
+    await owner.getByLabel('Offentlig selgeravatar').setInputFiles({
+      name: 'syntetisk-avatar.png', mimeType: 'image/png', buffer: png,
+    });
+    await owner.getByRole('button', { name: 'Publiser avatar' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Avataren er publisert.' }).waitFor();
+    assert.equal(avatarPaths.size, 1);
+    const [avatarPath] = avatarPaths;
+    const readAvatar = () => fetch(api + '/storage/v1/object/authenticated/seller-avatars/' + avatarPath, {
+      headers: { apikey: anonKey, Authorization: 'Bearer ' + anonKey },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal((await readAvatar()).status, 200);
+    await owner.reload();
+    await owner.getByRole('button', { name: 'Fjern offentlig avatar' }).click();
+    await owner.getByRole('status').filter({ hasText: 'Avataren er fjernet fra profilen.' }).waitFor();
+    assert.ok([400, 401, 403, 404].includes((await readAvatar()).status));
 
     await owner.emulateMedia({ colorScheme: 'light' });
     await owner.goto(app + '/profile');
@@ -622,6 +644,7 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     throw error;
   } finally {
     await browser.close();
+    if (avatarPaths.size) await admin('/storage/v1/object/seller-avatars', 'DELETE', { prefixes: [...avatarPaths] });
     const cleanup = await Promise.allSettled(users.map((id) => admin('/auth/v1/admin/users/' + id, 'DELETE')));
     if (category) await admin('/rest/v1/categories?id=eq.' + category.id, 'DELETE');
     if (imagePaths.size) await admin('/storage/v1/object/listing-images', 'DELETE', { prefixes: [...imagePaths] });

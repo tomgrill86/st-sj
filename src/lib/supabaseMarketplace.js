@@ -1,4 +1,6 @@
 const bucket = 'listing-images';
+const avatarBucket = 'seller-avatars';
+const sellerProfileFields = 'id,display_name,avatar_path';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const imageExtensions = new Map([
   ['image/jpeg', 'jpg'],
@@ -83,7 +85,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     const length = Array.from(displayName).length;
     if (length < 1 || length > 80) throw new Error('Bruk et navn på 1–80 tegn.');
     const session = await profileSession(userId);
-    const [row] = await rest(table, { select: 'id,display_name' }, 'POST',
+    const [row] = await rest(table, { select: table === 'seller_profiles' ? sellerProfileFields : 'id,display_name' }, 'POST',
       { display_name: displayName }, session.access_token, 'resolution=merge-duplicates,return=representation');
     if (!row) throw new Error('Kunne ikke lagre profilen.');
     return row;
@@ -94,10 +96,30 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     categories: () => rest('categories', { order: 'sort_order,name', limit: '200' }),
     async sellerProfile(id) {
       if (typeof id !== 'string' || !uuidPattern.test(id)) return null;
-      const [row] = await rest('seller_profiles', { select: 'id,display_name', id: 'eq.' + id }, 'GET', undefined, anonKey);
+      const [row] = await rest('seller_profiles', { select: sellerProfileFields, id: 'eq.' + id }, 'GET', undefined, anonKey);
       return row ?? null;
     },
     saveSellerName: (userId, name) => saveProfileName('seller_profiles', userId, name),
+    async saveSellerAvatar(userId, file) {
+      let session = await profileSession(userId);
+      let path = null;
+      if (file) {
+        const extension = imageExtensions.get(file.type);
+        if (!extension || !file.size || file.size > 2097152) {
+          throw new Error('Velg et JPG-, PNG- eller WebP-bilde på maks 2 MiB.');
+        }
+        path = userId + '/' + crypto.randomUUID() + '.' + extension;
+        await request('/storage/v1/object/' + avatarBucket + '/' + imagePath(path), {
+          method: 'POST', body: file, accessToken: session.access_token,
+          headers: { 'Content-Type': file.type, 'cache-control': 'no-store' },
+        });
+        session = await profileSession(userId);
+      }
+      const [row] = await rest('seller_profiles', { select: sellerProfileFields, id: 'eq.' + userId },
+        'PATCH', { avatar_path: path }, session.access_token);
+      if (!row) throw new Error('Lagre et offentlig selgernavn først.');
+      return row;
+    },
     async privateProfile(userId) {
       const session = await profileSession(userId);
       const [row] = await rest('profiles', { select: 'id,display_name', id: 'eq.' + userId }, 'GET', undefined, session.access_token);

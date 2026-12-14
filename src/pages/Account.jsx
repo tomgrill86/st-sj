@@ -57,6 +57,50 @@ function ProfileNameForm({ userId, isPublic = false }) {
   );
 }
 
+function SellerAvatarForm({ userId }) {
+  const market = useMarketplace();
+  const client = useQueryClient();
+  const [file, setFile] = useState(null);
+  const queryKey = ['public-seller-profile', userId];
+  const { data: seller } = useQuery({ queryKey, queryFn: () => market.sellerProfile(userId), retry: false });
+  const save = useMutation({
+    mutationFn: (/** @type {File | null} */ image) => market.saveSellerAvatar(userId, image),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey, exact: true });
+    },
+  });
+
+  if (!seller) return null;
+
+  return (
+    <form className="space-y-3 rounded-xl border bg-card p-4" onSubmit={(event) => {
+      event.preventDefault();
+      if (!file || save.isPending) return;
+      const form = event.currentTarget;
+      save.mutate(file, { onSuccess: () => { form.reset(); setFile(null); } });
+    }}>
+      <label htmlFor="seller-avatar" className="block font-semibold">Offentlig selgeravatar</label>
+      <p id="seller-avatar-help" className="text-sm text-muted-foreground">
+        Bildet blir offentlig når du publiserer det. Velg JPG, PNG eller WebP på maks 2 MiB.
+      </p>
+      <input id="seller-avatar" type="file" accept="image/jpeg,image/png,image/webp"
+        aria-describedby="seller-avatar-help" disabled={save.isPending}
+        className="block w-full text-sm"
+        onChange={(event) => { setFile(event.target.files?.[0] ?? null); save.reset(); }} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!file || save.isPending}>Publiser avatar</Button>
+        {seller.avatar_path && (
+          <Button type="button" variant="outline" disabled={save.isPending} onClick={() => save.mutate(null)}>
+            Fjern offentlig avatar
+          </Button>
+        )}
+      </div>
+      {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
+      {save.isSuccess && <p role="status">{save.variables ? 'Avataren er publisert.' : 'Avataren er fjernet fra profilen.'}</p>}
+    </form>
+  );
+}
+
 export default function Account() {
   const { user } = useAuth();
   const { preference, setTheme } = useTheme();
@@ -68,6 +112,7 @@ export default function Account() {
       </Link>
       {user?.id && <ProfileNameForm key={user.id + '-private'} userId={user.id} />}
       {user?.id && <ProfileNameForm key={user.id + '-public'} userId={user.id} isPublic />}
+      {user?.id && <SellerAvatarForm key={user.id} userId={user.id} />}
       <fieldset className="rounded-xl border bg-card px-4 pb-3">
         <legend className="px-1 font-semibold">Utseende</legend>
         {[
