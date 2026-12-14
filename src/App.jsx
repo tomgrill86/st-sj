@@ -21,6 +21,7 @@ import Account from '@/pages/Account';
 import { ThemeProvider } from 'next-themes';
 import Profile from '@/pages/Profile';
 import Favorites from '@/pages/Favorites';
+import SupabaseFavorites from '@/pages/SupabaseFavorites';
 import Messages from '@/pages/Messages';
 import Admin from '@/pages/Admin';
 import Login from '@/pages/Login';
@@ -98,7 +99,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
           <Route path="/sell" element={<Sell />} />
           <Route path="/my-listings" element={<MyListings />} />
           <Route path="/profile" element={legacy ? <Profile /> : <Account />} />
-          <Route path="/favorites" element={legacyPage(<Favorites />)} />
+          <Route path="/favorites" element={legacy ? <Favorites /> : <SupabaseFavorites />} />
           <Route path="/messages" element={legacyPage(<Messages />)} />
           <Route path="/admin" element={legacyPage(<Admin />)} />
         </Route>

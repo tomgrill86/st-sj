@@ -160,6 +160,19 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
         select: 'listing_id,created_at', user_id: 'eq.' + userId, order: 'created_at.desc,listing_id',
       }, 'GET', undefined, session.access_token);
     },
+    async favoriteListings(userId) {
+      const session = await favoritesSession(userId);
+      const rows = await rest('favorites', {
+        select: 'listing_id,listings(id,title,price_minor,currency,image_paths)',
+        user_id: 'eq.' + userId,
+        'listings.status': 'eq.published',
+        order: 'created_at.desc,listing_id',
+      }, 'GET', undefined, session.access_token);
+      return rows.map(({ listing_id, listings }) => ({
+        listingId: listing_id,
+        listing: listings ? listing(listings) : null,
+      }));
+    },
     addFavorite: (userId, listingId) => changeFavorite(userId, listingId, 'POST'),
     removeFavorite: (userId, listingId) => changeFavorite(userId, listingId, 'DELETE'),
     async owned(userId) {

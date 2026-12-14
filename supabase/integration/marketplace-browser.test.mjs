@@ -345,11 +345,20 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
     assert.equal(await visitor.getByText(updatedPrivateName, { exact: true }).count(), 0);
 
+    await visitor.goto(app + '/favorites');
+    await visitor.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/favorites');
+
+    const favoritesLink = other.getByRole('banner').getByRole('link', { name: 'Favoritter', exact: true });
+    const emptyFavorites = other.getByText('Ingen favoritter ennå', { exact: true });
+    const savedListing = other.getByRole('link', { name: title, exact: true });
     const saveFavorite = other.getByRole('button', { name: 'Lagre som favoritt', exact: true });
     const removeFavorite = other.getByRole('button', { name: 'Fjern fra favoritter', exact: true });
     await other.goto(app + detail);
     await saveFavorite.click();
     await removeFavorite.waitFor();
+    await favoritesLink.click();
+    await savedListing.waitFor();
+    assert.equal(await savedListing.getAttribute('href'), detail);
 
     // Sign in to both accounts in the same browser context and revisit the listing.
     await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
@@ -360,13 +369,19 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await other.goto(app + detail);
     await saveFavorite.and(other.locator(':enabled')).waitFor();
     assert.equal(await removeFavorite.count(), 0);
+    await favoritesLink.click();
+    await emptyFavorites.waitFor();
+    assert.equal(await savedListing.count(), 0);
     await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
     await other.waitForURL(app + '/');
     await other.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(other, b);
     await other.waitForURL(app + '/');
+    await favoritesLink.click();
+    await savedListing.waitFor();
+    await other.getByRole('button', { name: 'Fjern ' + title + ' fra favoritter', exact: true }).click();
+    await emptyFavorites.waitFor();
     await other.goto(app + detail);
-    await removeFavorite.click();
     await saveFavorite.and(other.locator(':enabled')).waitFor();
 
     await visitor.route(listingRequests, temporarilyUnavailable);

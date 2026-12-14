@@ -62,9 +62,12 @@ export default function Navbar() {
               </Link>
             </Button>
           )}
-          {legacy && isAuthenticated && (
-            <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
-              <Link to="/favorites"><Heart className="mr-2 h-4 w-4" />Favoritter</Link>
+          {isAuthenticated && (
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/favorites" aria-label="Favoritter">
+                <Heart aria-hidden="true" className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Favoritter</span>
+              </Link>
             </Button>
           )}
 
