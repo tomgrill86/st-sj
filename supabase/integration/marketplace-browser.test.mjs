@@ -337,11 +337,33 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByText('Aktiv', { exact: true }).waitFor();
 
     await visitor.goto(app + detail);
+    await visitor.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.equal(await visitor.getByRole('button', { name: 'Lagre som favoritt' }).count(), 0);
     const sellerLink = visitor.getByRole('link', { name: 'Selgerprofil ' + updatedPublicName, exact: true });
     await sellerLink.click();
     await visitor.waitForURL(app + '/seller/' + a.id);
     await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
     assert.equal(await visitor.getByText(updatedPrivateName, { exact: true }).count(), 0);
+
+    const saveFavorite = other.getByRole('button', { name: 'Lagre som favoritt', exact: true });
+    const removeFavorite = other.getByRole('button', { name: 'Fjern fra favoritter', exact: true });
+    await other.goto(app + detail);
+    await saveFavorite.click();
+    await removeFavorite.waitFor();
+
+    // Sign in to both accounts in the same browser context and revisit the listing.
+    await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
+    await other.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
+    await login(other, a);
+    await other.goto(app + detail);
+    await saveFavorite.and(other.locator(':enabled')).waitFor();
+    assert.equal(await removeFavorite.count(), 0);
+    await other.getByRole('button', { name: 'Logg ut', exact: true }).click();
+    await other.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
+    await login(other, b);
+    await other.goto(app + detail);
+    await removeFavorite.click();
+    await saveFavorite.and(other.locator(':enabled')).waitFor();
 
     await visitor.route(listingRequests, temporarilyUnavailable);
     await visitor.goto(app + '/');

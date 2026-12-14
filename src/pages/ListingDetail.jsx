@@ -53,6 +53,14 @@ export default function ListingDetail() {
     },
     enabled: market.legacy && isAuthenticated,
   });
+  const favoritesKey = ['supabase-favorites', user?.id];
+  const favorites = useQuery({
+    queryKey: favoritesKey,
+    queryFn: () => market.favorites(user.id),
+    enabled: !market.legacy && isAuthenticated && !!user?.id && listing?.status === 'published',
+    retry: false,
+  });
+  const saved = favorites.data?.some((favorite) => favorite.listing_id === id) ?? false;
   const [favBusy, setFavBusy] = useState(false);
   const [msgBusy, setMsgBusy] = useState(false);
 
@@ -74,6 +82,23 @@ export default function ListingDetail() {
       }
       qc.invalidateQueries({ queryKey: ['my-favorite', id] });
       qc.invalidateQueries({ queryKey: ['favorites'] });
+    } finally {
+      setFavBusy(false);
+    }
+  };
+
+  const toggleSupabaseFavorite = async () => {
+    if (!user?.id || favBusy || !favorites.isSuccess || favorites.isFetching) return;
+    setFavBusy(true);
+    try {
+      if (saved) {
+        await market.removeFavorite(user.id, id);
+      } else {
+        await market.addFavorite(user.id, id);
+      }
+      await qc.invalidateQueries({ queryKey: favoritesKey });
+    } catch (error) {
+      toast({ title: 'Kunne ikke endre favoritten', description: error?.message, variant: 'destructive' });
     } finally {
       setFavBusy(false);
     }
@@ -165,6 +190,20 @@ export default function ListingDetail() {
                 <Heart className={`mr-2 h-5 w-5 ${myFavorite ? 'fill-accent text-accent' : ''}`} />
                 {myFavorite ? 'Saved' : 'Save'}
               </Button>
+            )}
+            {!market.legacy && isAuthenticated && listing.status === 'published' && (
+              favorites.isError ? (
+                <div className="space-y-1">
+                  <p role="alert" className="text-sm text-destructive">Kunne ikke hente favoritter.</p>
+                  <Button variant="outline" onClick={() => favorites.refetch()} disabled={favorites.isFetching}>Prøv igjen</Button>
+                </div>
+              ) : (
+                <Button size="lg" variant="ghost" onClick={toggleSupabaseFavorite}
+                  disabled={favBusy || !favorites.isSuccess || favorites.isFetching}>
+                  <Heart aria-hidden="true" className={`mr-2 h-5 w-5 ${saved ? 'fill-accent text-accent' : ''}`} />
+                  {saved ? 'Fjern fra favoritter' : 'Lagre som favoritt'}
+                </Button>
+              )
             )}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">Buying will be available in a later phase.</p>
