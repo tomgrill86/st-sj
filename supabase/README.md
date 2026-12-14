@@ -66,3 +66,9 @@ av den publiserte annonsen. Bare de to deltakerne kan lese samtalen.
 `supabase test db` verifiserer disse reglene med syntetiske kontoer.
 Tabellen lagrer samtalemetadata. Meldingsinnhold og integrasjon med E2EE-modulen
 inngår i senere steg.
+
+`public.messages` lagrer feltene fra den eksisterende E2EE-kuverten.
+Auth setter avsenderen, og bare samtaledeltakerne kan lese og legge inn kuverter.
+Databasetestene bruker syntetiske kuvertfelt. De eksisterende E2EE-testene
+verifiserer kryptering og dekryptering i klientmodulen. Appens meldingsflyt
+må fortsatt kobles til modulen og Supabase.
