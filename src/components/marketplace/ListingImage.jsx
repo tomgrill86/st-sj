@@ -4,8 +4,9 @@ import { Image } from '@/components/ui/image';
 import { useMarketplace } from '@/lib/marketplaceData';
 import { useAuth } from '@/lib/AuthContext';
 
-export default function ListingImage({ src, alt, className, fittingType = 'fill', retryOnError = false }) {
+export default function ListingImage({ src, alt, className, fittingType = 'fill', retryOnError = false, sellerAvatar = false }) {
   const market = useMarketplace();
+  const download = sellerAvatar ? market.downloadSellerAvatar : market.downloadImage;
   const { user } = useAuth();
   const [loaded, setLoaded] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -15,7 +16,7 @@ export default function ListingImage({ src, alt, className, fittingType = 'fill'
     const controller = new AbortController();
     let objectUrl;
     const key = user?.id;
-    market.downloadImage(src, controller.signal).then((image) => {
+    download(src, controller.signal).then((image) => {
       if (!controller.signal.aborted) {
         objectUrl = URL.createObjectURL(image);
         setLoaded({ src, key, objectUrl });
@@ -27,7 +28,7 @@ export default function ListingImage({ src, alt, className, fittingType = 'fill'
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [market, src, user?.id, attempt]);
+  }, [market, download, src, user?.id, attempt]);
 
   const current = loaded && loaded.src === src && loaded.key === user?.id ? loaded : null;
   const image = market.legacy ? src : current?.objectUrl;

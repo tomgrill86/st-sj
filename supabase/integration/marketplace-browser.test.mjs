@@ -140,6 +140,8 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.getByRole('status').filter({ hasText: 'Offentlig selgernavn er lagret.' }).waitFor();
     await visitor.reload();
     await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
+    const publicAvatar = visitor.getByRole('img', { name: 'Selgeravatar', exact: true });
+    assert.equal(await publicAvatar.count(), 0);
 
     await owner.getByLabel('Offentlig selgeravatar').setInputFiles({
       name: 'syntetisk-avatar.png', mimeType: 'image/png', buffer: png,
@@ -153,10 +155,15 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
       signal: AbortSignal.timeout(5000),
     });
     assert.equal((await readAvatar()).status, 200);
+    await visitor.reload();
+    await visitor.waitForFunction(() => document.querySelector('img[alt="Selgeravatar"]')?.naturalWidth > 0);
     await owner.reload();
     await owner.getByRole('button', { name: 'Fjern offentlig avatar' }).click();
     await owner.getByRole('status').filter({ hasText: 'Avataren er fjernet fra profilen.' }).waitFor();
     assert.ok([400, 401, 403, 404].includes((await readAvatar()).status));
+    await visitor.reload();
+    await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
+    assert.equal(await publicAvatar.count(), 0);
 
     await owner.emulateMedia({ colorScheme: 'light' });
     await owner.goto(app + '/profile');

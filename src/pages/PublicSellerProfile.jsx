@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import ListingImage from '@/components/marketplace/ListingImage';
 import { Button } from '@/components/ui/button';
 import { useMarketplace } from '@/lib/marketplaceData';
 
@@ -22,7 +23,15 @@ export default function PublicSellerProfile() {
           <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Prøv igjen</Button>
         </div>
       ) : (
-        <h1 className="break-words font-display text-3xl font-bold">{seller?.display_name ?? 'Selgerprofilen er ikke tilgjengelig'}</h1>
+        <div className="flex items-center gap-4">
+          {seller?.avatar_path && (
+            <ListingImage src={seller.avatar_path} alt="Selgeravatar" sellerAvatar
+              className="h-16 w-16 shrink-0 rounded-full object-cover" />
+          )}
+          <h1 className="min-w-0 break-words font-display text-3xl font-bold">
+            {seller?.display_name ?? 'Selgerprofilen er ikke tilgjengelig'}
+          </h1>
+        </div>
       )}
       <Link to="/browse" className="inline-block underline">Til annonser</Link>
     </section>

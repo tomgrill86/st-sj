@@ -174,5 +174,11 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       const response = await request('/storage/v1/object/authenticated/' + bucket + '/' + imagePath(path), { signal });
       return response.blob();
     },
+    async downloadSellerAvatar(path, signal) {
+      const response = await request('/storage/v1/object/authenticated/' + avatarBucket + '/' + imagePath(path), {
+        signal, accessToken: anonKey,
+      });
+      return response.blob();
+    },
   };
 }
