@@ -106,13 +106,24 @@ export default function ListingDetail() {
 
   const contactSeller = async () => {
     if (!isAuthenticated) { navigate('/login'); return; }
-    if (!sellerId || isOwner) return;
+    if (!sellerId || isOwner || msgBusy) return;
     setMsgBusy(true);
     try {
-      const conv = await getOrCreateConversation({ listing, user, sellerId });
-      navigate(`/messages?c=${conv.id}`);
+      if (market.legacy) {
+        const conv = await getOrCreateConversation({ listing, user, sellerId });
+        navigate(`/messages?c=${conv.id}`);
+      } else {
+        if (!user?.id || listing.status !== 'published') return;
+        await market.startConversation(user.id, listing.id, listing.seller_id);
+        await qc.invalidateQueries({ queryKey: ['supabase-conversations', user.id] });
+        navigate('/messages');
+      }
     } catch (e) {
-      toast({ title: 'Could not start conversation', description: e?.message || 'Please try again.', variant: 'destructive' });
+      toast({
+        title: market.legacy ? 'Could not start conversation' : 'Kunne ikke starte samtalen',
+        description: e?.message,
+        variant: 'destructive',
+      });
     } finally {
       setMsgBusy(false);
     }
@@ -185,6 +196,12 @@ export default function ListingDetail() {
             {market.legacy && <Button size="lg" variant="outline" onClick={contactSeller} disabled={msgBusy || isOwner} title={isOwner ? 'This is your listing' : 'Message the seller'}>
               <MessageCircle className="mr-2 h-5 w-5" /> {msgBusy ? 'Opening…' : 'Contact seller'}
             </Button>}
+            {!market.legacy && isAuthenticated && listing.status === 'published' && !isOwner && listing.seller_id && (
+              <Button size="lg" variant="outline" onClick={contactSeller} disabled={msgBusy}>
+                <MessageCircle aria-hidden="true" className="mr-2 h-5 w-5" />
+                {msgBusy ? 'Åpner samtaler …' : 'Start samtale'}
+              </Button>
+            )}
             {market.legacy && isAuthenticated && (
               <Button size="lg" variant="ghost" onClick={toggleFavorite} disabled={favBusy}>
                 <Heart className={`mr-2 h-5 w-5 ${myFavorite ? 'fill-accent text-accent' : ''}`} />
