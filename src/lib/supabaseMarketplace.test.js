@@ -272,3 +272,23 @@ test('message transport sends only envelope fields and pins each request to the 
   await assert.rejects(market.storeMessageEnvelope(id, envelope), /Logg inn/);
   assert.equal(fetch.mock.callCount(), 2);
 });
+
+test('conversation adapter does not use another account after a duplicate start', async (t) => {
+  const sellerId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  let session = { user: { id }, access_token: 'buyer-session' };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    session = { user: { id: sellerId }, access_token: 'seller-session' };
+    return Response.json([]);
+  });
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => session);
+
+  await assert.rejects(market.startConversation(id, id, id), /Ugyldig mottaker/);
+  assert.equal(fetch.mock.callCount(), 0);
+  await assert.rejects(market.startConversation(id, id, sellerId), /Kontoen har endret seg/);
+  await assert.rejects(market.conversations(id), /Kontoen har endret seg/);
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(new URL(url).pathname, '/rest/v1/conversations');
+  assert.equal(options.headers.Authorization, 'Bearer buyer-session');
+  assert.deepEqual(JSON.parse(options.body), { listing_id: id, seller_id: sellerId });
+});

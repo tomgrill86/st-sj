@@ -1,6 +1,7 @@
 const bucket = 'listing-images';
 const avatarBucket = 'seller-avatars';
 const sellerProfileFields = 'id,display_name,avatar_path';
+const conversationFields = 'id,listing_id,buyer_id,seller_id,created_at';
 const messageFields = 'message_id,conversation_id,sender_id,sequence_number,version,iv,ciphertext,ratchet_header,created_at';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const imageExtensions = new Map([
@@ -94,6 +95,10 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     if (typeof conversationId !== 'string' || !uuidPattern.test(conversationId)) {
       throw new Error('Ugyldig samtale-ID.');
     }
+    return messagingSession(userId);
+  }
+
+  async function messagingSession(userId) {
     const session = await getSession();
     if (!session?.user?.id || !session.access_token || !userId) {
       throw new Error('Logg inn for å bruke meldinger.');
@@ -166,6 +171,34 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       return (await rest('listings', {
         select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),
       })).map(listing);
+    },
+    async conversations(userId) {
+      const session = await messagingSession(userId);
+      return rest('conversations', {
+        select: conversationFields, order: 'created_at.desc,id',
+      }, 'GET', undefined, session.access_token);
+    },
+    async startConversation(userId, listingId, sellerId) {
+      if (typeof listingId !== 'string' || !uuidPattern.test(listingId)) {
+        throw new Error('Ugyldig annonse-ID.');
+      }
+      if (typeof sellerId !== 'string' || !uuidPattern.test(sellerId) || sellerId === userId) {
+        throw new Error('Ugyldig mottaker.');
+      }
+      const session = await messagingSession(userId);
+      const [created] = await rest('conversations', {
+        select: conversationFields, on_conflict: 'listing_id,buyer_id',
+      }, 'POST', { listing_id: listingId, seller_id: sellerId }, session.access_token,
+      'resolution=ignore-duplicates,return=representation');
+      if (created) return created;
+
+      const activeSession = await messagingSession(userId);
+      const [existing] = await rest('conversations', {
+        select: conversationFields, listing_id: 'eq.' + listingId,
+        buyer_id: 'eq.' + userId, seller_id: 'eq.' + sellerId,
+      }, 'GET', undefined, activeSession.access_token);
+      if (!existing) throw new Error('Samtalen er ikke tilgjengelig.');
+      return existing;
     },
     async messageEnvelopes(userId, conversationId) {
       const session = await messageSession(userId, conversationId);
