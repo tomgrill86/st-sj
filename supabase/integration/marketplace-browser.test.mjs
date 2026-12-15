@@ -345,6 +345,16 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await visitor.getByRole('heading', { name: updatedPublicName, exact: true }).waitFor();
     assert.equal(await visitor.getByText(updatedPrivateName, { exact: true }).count(), 0);
 
+    // Seed conversation metadata for the inbox. Client-side message sending is a later step.
+    await admin('/rest/v1/conversations', 'POST', { listing_id: id, buyer_id: b.id, seller_id: a.id });
+    await visitor.goto(app + '/messages');
+    await visitor.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/messages');
+    await other.getByRole('banner').getByRole('link', { name: 'Meldinger', exact: true }).click();
+    await other.getByRole('heading', { name: 'Samtaler', exact: true }).waitFor();
+    const conversationListing = other.getByRole('link', { name: title, exact: true });
+    await conversationListing.waitFor();
+    assert.equal(await conversationListing.getAttribute('href'), detail);
+
     await visitor.goto(app + '/favorites');
     await visitor.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/favorites');
 
@@ -618,6 +628,12 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await owner.waitForURL(app + '/');
     await owner.getByRole('link', { name: 'Logg inn', exact: true }).first().waitFor();
     await login(owner, a);
+    await owner.goto(app + '/my-listings');
+    await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
+
+    await owner.goto(app + '/messages');
+    await owner.getByText('Annonsen er utilgjengelig', { exact: true }).waitFor();
+    assert.equal(await owner.getByRole('link', { name: editedTitle, exact: true }).count(), 0);
     await owner.goto(app + '/my-listings');
     await owner.getByRole('heading', { name: editedTitle, exact: true }).waitFor();
 

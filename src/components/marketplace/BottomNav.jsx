@@ -65,7 +65,7 @@ export default function BottomNav() {
           <span className={cn('mt-1 text-[10px] font-medium', pathname.startsWith('/sell') ? 'text-accent' : 'text-muted-foreground')}>Selg</span>
         </Link>
 
-        {legacy && <NavItem to="/messages" icon={MessageCircle} label="Meldinger" active={pathname.startsWith('/messages')} badge={unread} />}
+        {(legacy || isAuthenticated) && <NavItem to="/messages" icon={MessageCircle} label="Meldinger" active={pathname.startsWith('/messages')} badge={unread} />}
         {!legacy && isAuthenticated && <NavItem to="/profile" icon={User} label="Profil" active={pathname === '/profile'} />}
         <NavItem to={legacy ? "/profile" : isAuthenticated ? "/my-listings" : "/login"} icon={!legacy && isAuthenticated ? Package : User} label={legacy ? "Profil" : isAuthenticated ? "Mine annonser" : "Logg inn"} active={pathname.startsWith(legacy ? "/profile" : "/my-listings")} />
       </div>

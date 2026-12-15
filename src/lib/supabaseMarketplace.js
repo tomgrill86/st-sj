@@ -175,7 +175,7 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     async conversations(userId) {
       const session = await messagingSession(userId);
       return rest('conversations', {
-        select: conversationFields, order: 'created_at.desc,id',
+        select: conversationFields + ',listings(title)', 'listings.status': 'eq.published', order: 'created_at.desc,id',
       }, 'GET', undefined, session.access_token);
     },
     async startConversation(userId, listingId, sellerId) {

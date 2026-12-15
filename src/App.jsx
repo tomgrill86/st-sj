@@ -23,6 +23,7 @@ import Profile from '@/pages/Profile';
 import Favorites from '@/pages/Favorites';
 import SupabaseFavorites from '@/pages/SupabaseFavorites';
 import Messages from '@/pages/Messages';
+import SupabaseConversations from '@/pages/SupabaseConversations';
 import Admin from '@/pages/Admin';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
@@ -100,7 +101,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
           <Route path="/my-listings" element={<MyListings />} />
           <Route path="/profile" element={legacy ? <Profile /> : <Account />} />
           <Route path="/favorites" element={legacy ? <Favorites /> : <SupabaseFavorites />} />
-          <Route path="/messages" element={legacyPage(<Messages />)} />
+          <Route path="/messages" element={legacy ? <Messages /> : <SupabaseConversations />} />
           <Route path="/admin" element={legacyPage(<Admin />)} />
         </Route>
       </Route>

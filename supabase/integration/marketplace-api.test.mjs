@@ -210,8 +210,9 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
         assert.equal(conversation.seller_id, a.id);
         assert.deepEqual(await buyerMarket.startConversation(b.id, published.id, a.id), conversation,
           'Opening the same listing reuses the conversation');
-        assert.deepEqual(await buyerMarket.conversations(b.id), [conversation]);
-        assert.deepEqual(await sellerMarket.conversations(a.id), [conversation]);
+        const inboxRow = { ...conversation, listings: { title: published.title } };
+        assert.deepEqual(await buyerMarket.conversations(b.id), [inboxRow]);
+        assert.deepEqual(await sellerMarket.conversations(a.id), [inboxRow]);
 
         const buyerKeys = generateIdentityKeyPair();
         const sellerKeys = generateIdentityKeyPair();

@@ -54,8 +54,8 @@ export default function Navbar() {
 
         <div className="ml-auto flex items-center gap-1.5">
           {logoutError && <span role="alert" className="text-sm text-destructive">Utlogging feilet</span>}
-          {legacy && isAuthenticated && (
-            <Button asChild variant="ghost" size="sm" className="relative hidden sm:flex">
+          {isAuthenticated && (
+            <Button asChild variant="ghost" size="sm" className="relative hidden md:flex">
               <Link to="/messages">
                 <MessageCircle className="mr-2 h-4 w-4" />Meldinger
                 {unread > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-accent-foreground">{unread}</span>}
