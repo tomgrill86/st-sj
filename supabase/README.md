@@ -81,3 +81,6 @@ Når meldingsklienten kobles til E2EE, opprett replay-lageret med
 `createIndexedDbStore({ accountId })` og den aktive Supabase-kontoens ID.
 Lageret lagrer behandlede meldings-ID-er per konto. Det lagrer verken
 meldingsinnhold eller kryptografiske nøkler.
+
+Se [beslutningsgrunnlaget for nøkkelhåndtering](e2ee-key-management.md) for
+motpartsverifisering, gjenoppretting og ende-til-ende-kontroller i sak #3.
