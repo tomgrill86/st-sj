@@ -72,3 +72,7 @@ Auth setter avsenderen, og bare samtaledeltakerne kan lese og legge inn kuverter
 Databasetestene bruker syntetiske kuvertfelt. De eksisterende E2EE-testene
 verifiserer kryptering og dekryptering i klientmodulen. Appens meldingsflyt
 må fortsatt kobles til modulen og Supabase.
+
+REST-testen verifiserer også at en kuvert kryptert med den eksisterende
+E2EE-modulen kan lagres av kjøperen, leses og dekrypteres av selgeren.
+Testen bruker midlertidige nøkkelpar i minnet og syntetiske kontoer.
