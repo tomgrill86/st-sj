@@ -45,7 +45,11 @@ function openDB(indexedDB, dbName, dbVersion) {
   });
 }
 
-export function createIndexedDbStore({ dbName = 'staejs-e2ee', dbVersion = 1 } = {}) {
+export function createIndexedDbStore({ dbName = 'staejs-e2ee', dbVersion = 1, accountId = undefined } = {}) {
+  if (accountId !== undefined && (typeof accountId !== 'string' || !accountId.trim())) {
+    throw new Error('createIndexedDbStore: account ID is required for an account store');
+  }
+  const storageName = accountId === undefined ? dbName : dbName + ':account:' + encodeURIComponent(accountId);
   const indexedDB = globalThis.indexedDB;
   const IDBKeyRange = globalThis.IDBKeyRange;
   if (!indexedDB) {
@@ -56,7 +60,7 @@ export function createIndexedDbStore({ dbName = 'staejs-e2ee', dbVersion = 1 } =
   const cache = new Map(); // convId -> Set<msgId> (read-cache for getSeenSet)
 
   function getDb() {
-    if (!dbPromise) dbPromise = openDB(indexedDB, dbName, dbVersion);
+    if (!dbPromise) dbPromise = openDB(indexedDB, storageName, dbVersion);
     return dbPromise;
   }
 

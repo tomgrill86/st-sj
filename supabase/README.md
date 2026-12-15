@@ -76,3 +76,8 @@ må fortsatt kobles til modulen og Supabase.
 REST-testen verifiserer også at en kuvert kryptert med den eksisterende
 E2EE-modulen kan lagres av kjøperen, leses og dekrypteres av selgeren.
 Testen bruker midlertidige nøkkelpar i minnet og syntetiske kontoer.
+
+Når meldingsklienten kobles til E2EE, opprett replay-lageret med
+`createIndexedDbStore({ accountId })` og den aktive Supabase-kontoens ID.
+Lageret lagrer behandlede meldings-ID-er per konto. Det lagrer verken
+meldingsinnhold eller kryptografiske nøkler.

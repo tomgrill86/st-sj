@@ -219,3 +219,22 @@ test('D8. ingen metoder for sesjon/identitet, kun seen-store i skjema', async ()
   assert.deepEqual(Array.from(db.objectStoreNames), ['seen'], 'kun seen-store i skjema');
   db.close();
 });
+
+test('isolates replay state per account when two accounts share a conversation and browser', async () => {
+  const dbName = 'account-replay-test';
+  const buyer = createIndexedDbStore({ dbName, accountId: 'synthetic-buyer' });
+  const seller = createIndexedDbStore({ dbName, accountId: 'synthetic-seller' });
+  const messageId = 'same-message';
+  try {
+    assert.equal(await buyer.markSeen(CONVO, messageId), false);
+    assert.equal(await seller.hasSeen(CONVO, messageId), false);
+    assert.equal((await seller.loadSeenSet(CONVO)).size, 0);
+    assert.equal(await seller.markSeen(CONVO, messageId), false);
+    await seller.clearAll();
+    await buyer.close();
+    assert.equal(await buyer.hasSeen(CONVO, messageId), true);
+    assert.equal(await seller.hasSeen(CONVO, messageId), false);
+  } finally {
+    await Promise.all([buyer.close(), seller.close()]);
+  }
+});
