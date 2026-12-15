@@ -101,7 +101,7 @@ const AuthenticatedApp = ({ backend, legacy }) => {
           <Route path="/my-listings" element={<MyListings />} />
           <Route path="/profile" element={legacy ? <Profile /> : <Account />} />
           <Route path="/favorites" element={legacy ? <Favorites /> : <SupabaseFavorites />} />
-          <Route path="/messages" element={legacy ? <Messages /> : <SupabaseConversations />} />
+          <Route path="/messages" element={legacy ? <Messages /> : <SupabaseConversations subscribeToSessionAccount={backend.subscribeToSessionAccount} />} />
           <Route path="/admin" element={legacyPage(<Admin />)} />
         </Route>
       </Route>

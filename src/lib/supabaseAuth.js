@@ -77,5 +77,12 @@ export async function createSupabaseAuth(url, anonKey) {
     },
   };
 
-  return { auth, getSession, confirmed, recoveryReady: Boolean(recoveryUserId) };
+  function subscribeToSessionAccount(onAccount) {
+    const { data: { subscription } } = session.onAuthStateChange((_, current) => {
+      onAccount(current?.user.id ?? null);
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  return { auth, getSession, subscribeToSessionAccount, confirmed, recoveryReady: Boolean(recoveryUserId) };
 }

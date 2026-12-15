@@ -365,6 +365,20 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await conversationListing.waitFor();
     assert.equal(await conversationListing.count(), 1, 'Starting again reuses the same conversation');
 
+    const outsider = await createUser();
+    const switchTab = await other.context().newPage();
+    try {
+      await login(switchTab, outsider);
+      await other.getByRole('alert').filter({ hasText: 'Kontoen har endret seg.' }).waitFor();
+      assert.equal(await conversationListing.count(), 0, 'The original tab hides the previous account inbox');
+      await other.getByRole('button', { name: 'Last inn på nytt' }).click();
+      await other.getByText('Ingen samtaler ennå.', { exact: true }).waitFor();
+    } finally {
+      await switchTab.close();
+    }
+    await login(other, b);
+    await other.waitForURL(app + '/');
+
     await visitor.goto(app + '/favorites');
     await visitor.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('returnTo') === '/favorites');
 
