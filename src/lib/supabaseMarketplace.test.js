@@ -241,3 +241,34 @@ test('favorites use the owner token and only send the listing ID on creation', a
   assert.equal(remove.params.get('user_id'), 'eq.' + id);
   assert.equal(remove.params.get('listing_id'), 'eq.' + listingId);
 });
+
+test('message transport sends only envelope fields and pins each request to the active account', async (t) => {
+  const conversationId = '926f697e-d2a2-49ba-860d-c9b47ba06044';
+  const envelope = {
+    message_id: id, conversation_id: conversationId, sender_id: id, sequence_number: 1,
+    version: 1, iv: 'AAAAAAAAAAAAAAAA', ciphertext: 'AAAAAAAAAAAAAAAAAAAAAA==', ratchet_header: '',
+  };
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([envelope]));
+  let session = { user: { id }, access_token: 'original-session' };
+  const market = createSupabaseMarketplace('http://127.0.0.1:54321', 'test-key', async () => session);
+
+  assert.equal((await market.storeMessageEnvelope(id, { ...envelope, plaintext: 'synthetic' })).sender_id, id);
+  assert.deepEqual(await market.messageEnvelopes(id, conversationId), [envelope]);
+  const [[writeUrl, write], [readUrl, read]] = fetch.mock.calls.map((call) => call.arguments);
+  assert.equal(new URL(writeUrl).pathname, '/rest/v1/messages');
+  assert.equal(write.method, 'POST');
+  assert.equal(write.headers.Authorization, 'Bearer original-session');
+  const { sender_id, ...expected } = envelope;
+  assert.deepEqual(JSON.parse(write.body), expected);
+  assert.equal(new URL(readUrl).searchParams.get('conversation_id'), 'eq.' + conversationId);
+  assert.equal(read.headers.Authorization, 'Bearer original-session');
+
+  session = { user: { id: conversationId }, access_token: 'other-session' };
+  await assert.rejects(market.messageEnvelopes(id, conversationId), /Kontoen har endret seg/);
+  await assert.rejects(market.storeMessageEnvelope(id, envelope), /Kontoen har endret seg/);
+  await assert.rejects(market.storeMessageEnvelope(conversationId, envelope), /annen avsender/);
+  session = null;
+  await assert.rejects(market.messageEnvelopes(id, conversationId), /Logg inn/);
+  await assert.rejects(market.storeMessageEnvelope(id, envelope), /Logg inn/);
+  assert.equal(fetch.mock.callCount(), 2);
+});

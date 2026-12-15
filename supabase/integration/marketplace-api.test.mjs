@@ -199,6 +199,9 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
       'Another user can read a published listing'), [published]);
 
     if (owner === a) {
+      const marketFor = (user) => createSupabaseMarketplace(api, anonKey, async () => ({
+        user: { id: user.id }, access_token: user.token,
+      }));
       await t.test('encrypted message survives Supabase REST round trip between participants', async () => {
         const [conversation] = expectStatus(await request(rest('conversations', {}), {
           token: b.token, method: 'POST', body: { listing_id: published.id, seller_id: a.id },
@@ -215,18 +218,17 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
           theirUserId: theirUser.id,
         }));
         const plaintext = 'Syntetisk melding: Er annonsen fortsatt tilgjengelig?';
-        const { sender_id: senderId, ...payload } = await sealMessage({
+        const envelope = await sealMessage({
           conversation_id: conversation.id, sender_id: b.id, sequence_number: 1,
           plaintext, key: await keyFor(buyerKeys, sellerKeys, b, a),
         });
         const messages = rest('messages', { conversation_id: 'eq.' + conversation.id });
-        const [stored] = expectStatus(await request(messages, { token: b.token, method: 'POST', body: payload }),
-          201, 'Store the encrypted envelope using the buyer session');
-        assert.equal(stored.sender_id, senderId, 'Auth supplies the same sender ID the client encrypted with');
+        const stored = await marketFor(b).storeMessageEnvelope(b.id, envelope);
+        assert.equal(stored.sender_id, b.id, 'Auth supplies the same sender ID the client encrypted with');
 
-        const [received] = expectStatus(await request(messages, { token: a.token }), 200, 'The seller reads the envelope');
-        assert.equal(received.message_id, payload.message_id);
-        assert.equal(received.ciphertext, payload.ciphertext);
+        const [received] = await marketFor(a).messageEnvelopes(a.id, conversation.id);
+        assert.equal(received.message_id, envelope.message_id);
+        assert.equal(received.ciphertext, envelope.ciphertext);
         assert.equal(JSON.stringify(received).includes(plaintext), false);
         const opened = await openMessage({
           envelope: received, expectedConversationId: conversation.id, expectedSenderId: b.id,
@@ -235,14 +237,11 @@ test('marketplace REST enforces RLS for anonymous, A and B', { timeout: 90000 },
         assert.equal(opened.plaintext, plaintext);
 
         const outsider = await createUser();
-        assert.deepEqual(expectStatus(await request(messages, { token: outsider.token }), 200,
-          'An account outside the conversation receives no envelopes'), []);
+        assert.deepEqual(await marketFor(outsider).messageEnvelopes(outsider.id, conversation.id), [],
+          'An account outside the conversation receives no envelopes');
         assert.ok([401, 403].includes((await request(messages)).status), 'Anonymous users cannot read the envelope');
       });
 
-      const marketFor = (user) => createSupabaseMarketplace(api, anonKey, async () => ({
-        user: { id: user.id }, access_token: user.token,
-      }));
       const aMarket = marketFor(a);
       const bMarket = marketFor(b);
       await aMarket.addFavorite(a.id, published.id);

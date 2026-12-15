@@ -1,6 +1,7 @@
 const bucket = 'listing-images';
 const avatarBucket = 'seller-avatars';
 const sellerProfileFields = 'id,display_name,avatar_path';
+const messageFields = 'message_id,conversation_id,sender_id,sequence_number,version,iv,ciphertext,ratchet_header,created_at';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const imageExtensions = new Map([
   ['image/jpeg', 'jpg'],
@@ -89,6 +90,18 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
     return session;
   }
 
+  async function messageSession(userId, conversationId) {
+    if (typeof conversationId !== 'string' || !uuidPattern.test(conversationId)) {
+      throw new Error('Ugyldig samtale-ID.');
+    }
+    const session = await getSession();
+    if (!session?.user?.id || !session.access_token || !userId) {
+      throw new Error('Logg inn for å bruke meldinger.');
+    }
+    ensureEditorAccount(session, userId);
+    return session;
+  }
+
   async function changeFavorite(userId, listingId, method) {
     if (typeof listingId !== 'string' || !uuidPattern.test(listingId)) {
       throw new Error('Ugyldig annonse-ID.');
@@ -153,6 +166,24 @@ export function createSupabaseMarketplace(url, anonKey, getSession) {
       return (await rest('listings', {
         select: fields, status: 'eq.published', order: 'created_at.desc', limit: String(limit),
       })).map(listing);
+    },
+    async messageEnvelopes(userId, conversationId) {
+      const session = await messageSession(userId, conversationId);
+      return rest('messages', {
+        select: messageFields, conversation_id: 'eq.' + conversationId, order: 'created_at.asc,message_id.asc',
+      }, 'GET', undefined, session.access_token);
+    },
+    async storeMessageEnvelope(userId, envelope) {
+      const { message_id, conversation_id, sender_id, sequence_number, version, iv, ciphertext, ratchet_header } = envelope;
+      if (!userId || sender_id !== userId) throw new Error('Meldingen tilhører en annen avsender.');
+      const session = await messageSession(userId, conversation_id);
+      const [stored] = await rest('messages', { select: messageFields }, 'POST', {
+        message_id, conversation_id, sequence_number, version, iv, ciphertext, ratchet_header,
+      }, session.access_token);
+      if (!stored || stored.sender_id !== userId || stored.message_id !== message_id) {
+        throw new Error('Kunne ikke bekrefte at meldingen ble lagret.');
+      }
+      return stored;
     },
     async favorites(userId) {
       const session = await favoritesSession(userId);
