@@ -43,9 +43,52 @@ async function login(page, user) {
   }
 }
 
+async function prepareEncryptedParticipant(page, userId) {
+  return page.evaluateHandle(async ({ api, anonKey, userId }) => {
+    const { createSupabaseMarketplace } = await import('/src/lib/supabaseMarketplace.js');
+    const e2ee = await import('/src/lib/e2ee/index.js');
+    const identity = e2ee.generateIdentityKeyPair();
+    const market = createSupabaseMarketplace(api, anonKey, async () => {
+      return JSON.parse(localStorage.getItem('staesj-auth:' + api));
+    });
+
+    async function conversationKey(conversationId, peerId, peerPublicKey) {
+      const state = await e2ee.createSessionState({
+        mySecretKey: identity.secretKey, myPublicKey: identity.publicKey,
+        theirPublicKey: e2ee.publicKeyFromBase64(peerPublicKey),
+        conversationId, myUserId: userId, theirUserId: peerId,
+      });
+      return e2ee.deriveMessageKey(state);
+    }
+
+    return {
+      publicKey: e2ee.publicKeyToBase64(identity.publicKey),
+      async conversationForListing(listingId) {
+        const conversations = await market.conversations(userId);
+        return conversations.find((conversation) => conversation.listing_id === listingId)?.id;
+      },
+      async send({ conversationId, peerId, peerPublicKey, plaintext }) {
+        const key = await conversationKey(conversationId, peerId, peerPublicKey);
+        const envelope = await e2ee.sealMessage({
+          conversation_id: conversationId, sender_id: userId, sequence_number: 1, plaintext, key,
+        });
+        const stored = await market.storeMessageEnvelope(userId, envelope);
+        return stored.message_id;
+      },
+      async receive({ conversationId, peerId, peerPublicKey, messageId }) {
+        const key = await conversationKey(conversationId, peerId, peerPublicKey);
+        const envelopes = await market.messageEnvelopes(userId, conversationId);
+        const envelope = envelopes.find((message) => message.message_id === messageId);
+        const opened = await e2ee.openMessage({ envelope, expectedConversationId: conversationId, expectedSenderId: peerId, key });
+        return opened.plaintext;
+      },
+    };
+  }, { api, anonKey, userId });
+}
+
 test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing with a private Storage image', {
   timeout: 120000,
-}, async () => {
+}, async (t) => {
   assert.ok(anonKey && serviceRole, 'Set the disposable local Supabase keys');
   await awaitApp();
   const users = [];
@@ -364,6 +407,29 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
     await other.waitForURL(app + '/messages');
     await conversationListing.waitFor();
     assert.equal(await conversationListing.count(), 1, 'Starting again reuses the same conversation');
+
+    await t.test('two Chromium contexts encrypt and decrypt a Supabase message with temporary keys', async () => {
+      const buyer = await prepareEncryptedParticipant(other, b.id);
+      const seller = await prepareEncryptedParticipant(owner, a.id);
+      try {
+        const conversationId = await buyer.evaluate((participant, listingId) => participant.conversationForListing(listingId), id);
+        assert.ok(conversationId);
+        const [buyerPublicKey, sellerPublicKey] = await Promise.all([
+          buyer.evaluate((participant) => participant.publicKey),
+          seller.evaluate((participant) => participant.publicKey),
+        ]);
+        const plaintext = 'Syntetisk Chromium-melding';
+        const messageId = await buyer.evaluate((participant, input) => participant.send(input), {
+          conversationId, peerId: a.id, peerPublicKey: sellerPublicKey, plaintext,
+        });
+        const received = await seller.evaluate((participant, input) => participant.receive(input), {
+          conversationId, peerId: b.id, peerPublicKey: buyerPublicKey, messageId,
+        });
+        assert.equal(received, plaintext);
+      } finally {
+        await Promise.all([buyer.dispose(), seller.dispose()]);
+      }
+    });
 
     const outsider = await createUser();
     const switchTab = await other.context().newPage();
