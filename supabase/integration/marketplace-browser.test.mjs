@@ -137,6 +137,16 @@ test('ordinary STÆSJ app publishes, edits, unpublishes and deletes a listing wi
   }
 
   try {
+    // Load E2EE dependencies before opening pages that connect to Vite's reload socket.
+    const warmupPage = await browser.newPage();
+    try {
+      const warmupUrl = app + '/e2ee-test-warmup';
+      await warmupPage.route(warmupUrl, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+      await warmupPage.goto(warmupUrl);
+      await warmupPage.evaluate(async () => { await import('/src/lib/e2ee/index.js'); });
+    } finally {
+      await warmupPage.close();
+    }
     const [a, b] = await Promise.all([createUser(), createUser()]);
     [category] = await admin('/rest/v1/categories', 'POST', {
       name: 'Syntetisk utstyr', slug: 'test-' + randomUUID(),
